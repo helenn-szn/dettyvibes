@@ -136,7 +136,7 @@ function header(active, title) {
   main.replaceWith(shell);
   const col = shell.querySelector('.main');
   col.appendChild(main);
-  col.insertAdjacentHTML('beforeend', '<footer>DettyVibes · Merry Shipmas 2026 · Plug, our AI, runs on Fetch.ai Agentverse</footer>');
+  col.insertAdjacentHTML('beforeend', '<footer><a href="/about.html">What is DettyVibes?</a> · Merry Shipmas 2026 · Plug, our AI, runs on Fetch.ai Agentverse</footer>');
   plugSetup();
 }
 
