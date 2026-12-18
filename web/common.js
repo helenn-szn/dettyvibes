@@ -82,6 +82,7 @@ const ICONS = {
   search: I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
   pin: I('<path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>'),
   heart: I('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'),
+  msg: I('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/>'),
   me: I('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6.5 8-6.5s7 2 8 6.5"/>'),
 };
 const HAT = `<svg class="hat" viewBox="0 0 60 48"><path d="M8 38 C14 14 34 2 52 12 C44 16 42 26 44 36 Z" fill="#e63946"/><rect x="4" y="34" width="44" height="11" rx="5.5" fill="#fff"/><circle cx="52" cy="12" r="6" fill="#fff"/></svg>`;
@@ -117,12 +118,13 @@ function tiles(s) {
 
 // ---- layout: sidebar on desktop, bottom tabs on phones
 function header(active, title) {
+  if (active === 'meet' && /[?&]chat=/.test(location.search)) active = 'messages';
   if (!document.querySelector('link[href="/photo.css"]')) document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/photo.css">');
   let me = null; try { me = JSON.parse(localStorage.getItem('dv.me') || 'null'); } catch {}
   const face = me && me.img ? `<img class="meimg" src="${esc(me.img)}" alt="">` : `<span class="meimg none">${ICONS.me}</span>`;
   const meCard = `<a class="mecard ${active === 'me' ? 'on' : ''}" href="/me.html">${face}<span><b>${me && me.name ? esc(me.name) : 'Make your profile'}</b><small>${me && me.name ? 'My profile & matches' : 'Avatar, vibes, meet people'}</small></span></a>`;
-  const nav = [['discover', '/discover.html', 'Discover', ICONS.discover], ['host', '/host.html', 'Host an event', ICONS.host], ['santa', '/santa.html', 'Secret Santa', ICONS.gift], ['meet', '/meet.html', 'Meet people', ICONS.heart], ['plug', '#plug', 'Ask Plug (AI)', ICONS.plug]];
-  const tabs = [nav[0], nav[1], nav[2], nav[4], ['me', '/me.html', 'Me', me && me.img ? `<img class="tabme" src="${esc(me.img)}" alt="">` : ICONS.me]];
+  const nav = [['discover', '/discover.html', 'Discover', ICONS.discover], ['host', '/host.html', 'Host an event', ICONS.host], ['santa', '/santa.html', 'Secret Santa', ICONS.gift], ['meet', '/meet.html', 'Meet people', ICONS.heart], ['messages', '/messages.html', 'Messages', ICONS.msg], ['plug', '#plug', 'Ask Plug (AI)', ICONS.plug]];
+  const tabs = [nav[0], nav[2], nav[4], nav[5], ['me', '/me.html', 'Me', me && me.img ? `<img class="tabme" src="${esc(me.img)}" alt="">` : ICONS.me]];
   const link = ([k, href, label, ic]) => `<a href="${href}" class="${active === k ? 'on' : ''}"${k === 'plug' ? ' data-plug' : ''}>${ic}<span>${label}</span></a>`;
   const main = document.querySelector('main');
   const shell = document.createElement('div');
