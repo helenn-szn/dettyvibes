@@ -50,8 +50,8 @@ async function loadCrowd(e) {
   const past = new Date(e.starts_at) < Date.now() - 6 * 3600e3;
   $('#gbox').innerHTML = `${c.count ? crowdHTML(c, 8) : '<div class="muted">Nobody has said they\'re going yet. Be the first! 🙋</div>'}
     ${past ? '' : `<div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap"><button class="btn going sm ${going ? 'on' : ''}" id="gobtn">${going ? "✓ You're going" : "🙋 I'm going"}</button>
-    <span class="hint" style="margin:0">${going ? 'Tap again if your plans change.' : 'Shows your first name and avatar here.'}</span></div>
-    ${going ? `<a class="btn ghost sm" style="margin-top:10px" href="/meet.html?e=${e.id}">💜 Meet people going</a>` : ''}`}`;
+    <span class="hint" style="margin:0">${going ? 'Tap again if your plans change.' : 'Shows your face here and adds you to the party group chat.'}</span></div>
+    ${going ? `<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><a class="btn gold sm" href="/meet.html?group=${e.id}">💬 Party group chat</a><a class="btn ghost sm" href="/meet.html?e=${e.id}">👥 Who's going · add friends</a></div>` : ''}`}`;
   const b = $('#gobtn'); if (!b) return;
   b.onclick = async () => {
     const m = myProfile();

@@ -82,12 +82,12 @@ body{overflow-x:hidden}
 .half .viz{margin-top:auto;padding-top:26px;display:flex;justify-content:center}
 .giftee{background:#fff;color:var(--ink);border-radius:22px;padding:16px;display:flex;gap:14px;align-items:center;width:min(360px,100%);transform:rotate(-3deg);box-shadow:0 20px 40px rgba(80,30,0,.3)}
 .giftee .f{width:70px;height:70px;flex:none}.giftee small{color:#777;font-size:12px;display:block}.giftee b{font:800 20px 'Bricolage Grotesque',sans-serif;display:block}.giftee i{font-style:normal;font-size:13px;color:#444}
-.swc{background:#fff;color:var(--ink);border-radius:26px;width:230px;overflow:hidden;transform:rotate(4deg);box-shadow:0 20px 40px rgba(90,0,40,.3);position:relative}
-.swc .im{background:#8f6bff;display:grid;place-items:center;padding:16px}.swc .im .av{width:150px;height:150px}
-.swc .tx{padding:12px 16px 16px}.swc b{font:800 22px 'Bricolage Grotesque',sans-serif}
-.swc .lk{position:absolute;top:12px;left:12px;background:#fff;color:var(--ink);font-size:12px;font-weight:800;border-radius:99px;padding:4px 10px}
-.swc .btns{display:flex;justify-content:center;gap:14px;margin-top:10px}.swc .btns span{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:800}
-.swc .no{background:#f1f1f4;color:#ff4d5e}.swc .yes{background:var(--lime);color:#14190a}
+.frs{position:relative;width:min(340px,100%);padding-bottom:52px}
+.grp{background:#fff;color:#0b0b0d;border-radius:22px;padding:14px;transform:rotate(3deg);box-shadow:0 20px 40px rgba(90,0,40,.3);display:flex;flex-direction:column;gap:8px}
+.grp b{font-size:13px}.grp div{background:#f1f1f4;border-radius:14px 14px 14px 4px;padding:8px 11px;font-size:13px;max-width:85%}.grp i{display:block;font-style:normal;font-weight:800;font-size:11px;color:#8f6bff}
+.grp .mine{align-self:flex-end;background:var(--lime);border-radius:14px 14px 4px 14px;font-weight:600}
+.frq{position:absolute;left:-14px;bottom:0;background:#0b0b0d;color:#fff;border-radius:18px;padding:10px 12px;display:flex;gap:10px;align-items:center;transform:rotate(-4deg);box-shadow:0 16px 30px rgba(0,0,0,.35)}
+.frq .f{width:40px;height:40px;flex:none}.frq b{display:block;font-size:14px}.frq small{color:#a7a7b2;font-size:11px}.frq .ok{background:var(--lime);color:#14190a;font-weight:800;font-size:12px;border-radius:99px;padding:6px 12px}
 /* end */
 .end{text-align:center;padding-top:130px;padding-bottom:60px}
 .end .h1x{font-size:clamp(46px,8vw,96px)}
@@ -161,8 +161,9 @@ body{overflow-x:hidden}
 <section class="wrapx pair2">
   <a class="half s rv" href="/santa.html"><h2>Secret Santa <span class="chiph" style="background:#fff">🎅</span> without the wahala</h2><p>Share one link, everyone adds a wishlist, names are drawn in secret.</p>
     <div class="viz"><div class="giftee"><span class="f" id="gf"></span><div><small>Top secret 🤫 You're buying for</small><b>Ada</b><i>Perfume, anything purple 💜</i></div></div></div></a>
-  <a class="half m rv" href="/meet.html"><h2>Meet <span class="chiph" style="background:#fff">💜</span> your people</h2><p>Swipe on others going to the same event. Chat when you both say yes. 18+.</p>
-    <div class="viz"><div class="swc"><span class="lk">Likes you 💜</span><div class="im" id="sw"></div><div class="tx"><b>Tola</b><div style="font-size:13px;color:#666">Afrobeats · Owambe · Yaba</div><div class="btns"><span class="no">✕</span><span class="yes">♥</span></div></div></div></div></a>
+  <a class="half m rv" href="/meet.html"><h2>Make <span class="chiph" style="background:#fff">👥</span> friends at the party</h2><p>Add people going to the same event. Every party gets its own group chat.</p>
+    <div class="viz"><div class="frs"><div class="grp"><b>🎉 Beach Owambe · 48 going</b><div><i>Tola</i>Who's coming early to get a table? 🙋</div><div class="mine">Me! Wearing all white 🤍</div></div>
+      <div class="frq"><span class="f" id="sw"></span><div><b>Emeka</b><small>Going to Beach Owambe</small></div><span class="ok">Accept</span></div></div></div></a>
 </section>
 
 <section class="wrapx end rv">
@@ -178,7 +179,7 @@ const W = ['Owambe', 'Amapiano nights', 'Beach days', 'Carols', 'Concerts', 'Sec
 $('#tick').innerHTML = [...W, ...W].map((w) => `<span>${w}</span>`).join('');
 [['f1', { skin: 0, hair: 3, color: 4, bg: 0 }], ['g1', { skin: 0, hair: 3, color: 4, bg: 0 }], ['g2', { skin: 0, hair: 0, beard: 2, color: 2, bg: 2 }], ['g3', { skin: 1, hair: 7, color: 3, bg: 3 }], ['g4', { skin: 2, hair: 5, color: 1, bg: 4, glasses: 3 }]].forEach(([id, a]) => ($('#' + id).innerHTML = avatarSVG(Object.assign({ v: 2 }, a))));
 $('#gf').innerHTML = avatarSVG({ v: 2, skin: 1, hair: 7, hairColor: 0, color: 3, bg: 3, eyes: 0, mouth: 0 });
-$('#sw').innerHTML = avatarSVG({ v: 2, skin: 0, hair: 3, color: 4, bg: 0, eyes: 2, mouth: 1 });
+$('#sw').innerHTML = avatarSVG({ v: 2, skin: 0, hair: 0, beard: 2, color: 2, bg: 2, eyes: 2, mouth: 1 });
 // real upcoming events
 (async () => {
   try {

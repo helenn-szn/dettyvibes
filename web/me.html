@@ -64,7 +64,7 @@ function showExtra(p) {
   const going = p.going || [];
   $('#extra').innerHTML = `<h2>You're going to</h2>${going.length ? `<div class="golist">${going.map((e) => `<a class="panel goitem" href="/e.html?id=${e.id}"><b>${esc(e.title)}</b><span class="muted">${esc(when(e.starts_at))} · ${esc(e.area || '')}</span></a>`).join('')}</div>`
     : '<p class="muted">Nothing yet. Open any event and tap <b>I\'m going</b>, so your people can see you\'ll be there.</p><a class="btn ghost sm" href="/">Find the vibe</a>'}
-    <div class="panel"><b>Meet people & chats</b><p class="muted" style="margin:6px 0 10px">Swipe on people going to the same events, and chat with your matches.</p><a class="btn gold sm" href="/meet.html">Open my matches</a></div>
+    <div class="panel"><b>Friends & group chats</b><p class="muted" style="margin:6px 0 10px">Add people going to the same events, and chat in each party's group.</p><a class="btn gold sm" href="/meet.html">Open my friends</a></div>
     <div class="panel"><b>Use DettyVibes on another phone?</b><p class="muted" style="margin:6px 0 10px">This private link opens your profile anywhere. Don't share it with others.</p>
     <button class="btn ghost sm" id="copy" type="button">Copy my private link</button></div>`;
   $('#copy').onclick = (ev) => navigator.clipboard.writeText(`${location.origin}/me.html?k=${me.key}`).then(() => (ev.target.textContent = 'Copied ✓'));

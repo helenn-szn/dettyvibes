@@ -29,9 +29,9 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
 - Everyone joins with a wishlist.
 - Draw names: each person privately sees who they are buying for, plus gift ideas for the budget. Nobody else, not even the organiser, can see the pairs.
 
-**Meet people (18+)**
-- Turn this on for an event you're going to, then swipe on others who did the same.
-- When you both say yes, you can chat.
+**Friends & party group chats (18+)**
+- Tap **I'm going** on an event to join that party's group chat with everyone else going.
+- See who's going and send friend requests. Once accepted, you can message each other privately.
 - Block / report is on every chat.
 
 **Your profile**

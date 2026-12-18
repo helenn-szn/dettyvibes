@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><title>Messages · DettyVibes</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0d"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/styles.css"><script src="/common.js"></script><link rel="stylesheet" href="/photo.css"><script src="/photo.js"></script><script src="/avatar.js"></script>
-<style>.plugrow .face{background:var(--lime);border-radius:50%;display:grid;place-items:center}.plugrow .face svg{width:30px;height:24px}.mitem .when{margin-left:auto;align-self:flex-start;color:var(--muted);font-size:12px;white-space:nowrap}</style></head><body>
+<style>.plugrow .face{background:var(--lime);border-radius:50%;display:grid;place-items:center}.plugrow .face svg{width:30px;height:24px}.gico{width:100%;height:100%;border-radius:50%;background:#8f6bff;display:grid;place-items:center;font-size:20px}.gcard{display:flex;gap:12px;align-items:center;padding:14px;background:#8f6bff;color:#fff;border-radius:18px;text-decoration:none;margin:0 0 12px}.gcard .ic{width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:22px;flex:none}.gcard b{display:block}.gcard small{color:#ece6ff}.mitem .when{margin-left:auto;align-self:flex-start;color:var(--muted);font-size:12px;white-space:nowrap}</style></head><body>
 <main class="wrap" id="app" style="max-width:760px"><p class="muted">Loading…</p></main>
 <script>
 header('messages', 'Messages');
@@ -8,14 +8,20 @@ const ago = (t) => { if (!t) return ''; const m = Math.round((Date.now() - new D
 const plugRow = `<a class="mitem plugrow" href="#plug" data-plug><span class="face">${HAT}</span><span style="min-width:0"><b>Plug 🤖</b><small>Your AI plug. Ask what's on, or plan a party.</small></span></a>`;
 (async () => {
   if (!me || !me.key) {
-    app.innerHTML = `<h1>Messages 💬</h1><div class="mlist">${plugRow}</div><div class="panel"><b>Chat with your matches</b><p class="muted" style="margin:6px 0 10px">Make your profile, say you're going to an event, and match with people going too.</p><a class="btn gold sm" href="/me.html?next=/messages.html">Make my profile</a></div>`;
+    app.innerHTML = `<h1>Messages 💬</h1><div class="mlist">${plugRow}</div><div class="panel"><b>Group chats and friends</b><p class="muted" style="margin:6px 0 10px">Make your profile, tap I'm going on an event to join its group chat, and add people going as friends.</p><a class="btn gold sm" href="/me.html?next=/messages.html">Make my profile</a></div>`;
     return;
   }
   try {
-    const ms = await rpc('my_matches', { p_key: me.key });
-    ms.sort((a, b) => new Date(b.last_at || 0) - new Date(a.last_at || 0));
-    app.innerHTML = `<h1>Messages 💬</h1><div class="mlist">${plugRow}${ms.map((m) => `<a class="mitem" href="/meet.html?chat=${m.id}"><span class="face">${avatarSVG(m.avatar)}</span><span style="min-width:0"><b>${esc(m.name)}</b><small>${m.last ? esc(m.last) : 'Matched at ' + esc(m.event) + ' · say hi 👋'}</small></span><span class="when">${ago(m.last_at)}</span></a>`).join('')}</div>
-      ${ms.length ? '' : '<div class="panel"><b>No chats yet</b><p class="muted" style="margin:6px 0 10px">Swipe on people going to the same events. When you both say yes, you can chat here.</p><a class="btn gold sm" href="/meet.html">Meet people</a></div>'}
+    const f = await rpc('my_friends', { p_key: me.key });
+    const row = (href, face, name, sub, t) => `<a class="mitem" href="${href}"><span class="face">${face}</span><span style="min-width:0"><b>${name}</b><small>${sub}</small></span><span class="when">${ago(t)}</span></a>`;
+    const items = [
+      ...f.groups.map((g) => ({ t: g.last_at || g.starts_at, html: row(`/meet.html?group=${g.id}`, '<span class="gico">🎉</span>', esc(g.title) + ' <span class="tag" style="font-size:10px;padding:2px 7px;vertical-align:2px">Group</span>', g.last ? esc(g.last) : `${g.members} going · say hi to the party 👋`, g.last_at) })),
+      ...f.friends.map((m) => ({ t: m.last_at, html: row(`/meet.html?chat=${m.id}`, avatarSVG(m.avatar), esc(m.name), m.last ? esc(m.last) : 'New friend · say hi 👋', m.last_at) })),
+    ].sort((a, b) => new Date(b.t || 0) - new Date(a.t || 0));
+    app.innerHTML = `<h1>Messages 💬</h1>
+      ${f.requests.length ? `<a class="gcard" href="/meet.html"><span class="ic">👥</span><span><b>${f.requests.length} friend request${f.requests.length > 1 ? 's' : ''}</b><small>${f.requests.slice(0, 3).map((r) => esc(r.name)).join(', ')} want${f.requests.length > 1 ? '' : 's'} to be friends</small></span><span style="margin-left:auto;font-size:20px">→</span></a>` : ''}
+      <div class="mlist">${plugRow}${items.map((x) => x.html).join('')}</div>
+      ${items.length ? '' : `<div class="panel"><b>No chats yet</b><p class="muted" style="margin:6px 0 10px">Tap I'm going on an event to join its group chat, and add people going as friends.</p><a class="btn gold sm" href="/discover.html">Find the vibe</a></div>`}
       <p class="hint" style="margin-top:16px">🛡️ Be kind. Meet in public, at the event. Never send money. Block anyone who makes you uncomfortable.</p>`;
   } catch (x) { app.innerHTML = `<p class="err">${esc(x.message)}</p>`; }
 })();
