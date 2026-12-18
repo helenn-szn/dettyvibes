@@ -1,0 +1,81 @@
+# DettyVibes 🎄 — your December plug
+
+**Find the vibe, or throw it.**
+
+DettyVibes helps people in Lagos enjoy Detty December. You can find events near you and see how long it takes to get there. You can also throw your own party. **Plug**, our AI agent on Fetch.ai, sends the invites, collects RSVPs, sorts the potluck and runs Secret Santa.
+
+Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired".**
+
+| | |
+|---|---|
+| 🌐 Website | https://dettyvibes.vercel.app |
+| 🤖 Plug on ASI:One | https://asi1.ai/ai/agent1qfx2wufnwusua7p08ysyz9ju9mjemrp97j3kwk6veajzarwlzpmvvd8j65g |
+| 🧩 Plug on Agentverse | https://agentverse.ai/agents/details/agent1qfx2wufnwusua7p08ysyz9ju9mjemrp97j3kwk6veajzarwlzpmvvd8j65g/profile |
+| ✉️ Plug's email | plug-dettyvibes@agentmail.to |
+
+## What you can do
+
+**Find the vibe**
+- Browse December events in Lagos (concerts, owambes, beach days, carols) with the distance and rough travel time from your area.
+- Tap **I'm going** to show your face on the event, and see who else is going.
+
+**Throw it**
+- Tell Plug about your party in plain words, like *"Christmas hangout in Yaba on the 27th, 15 people, potluck"*.
+- Plug creates the party, emails each guest a personal invite link, reads email replies ("coming with my sister, I'll bring drinks, no pork"), and keeps the guest list and potluck up to date.
+- Hosts can list a public event with a flyer and ticket link.
+
+**Secret Santa**
+- Start a group and share one link.
+- Everyone joins with a wishlist.
+- Draw names: each person privately sees who they are buying for, plus gift ideas for the budget. Nobody else, not even the organiser, can see the pairs.
+
+**Meet people (18+)**
+- Turn this on for an event you're going to, then swipe on others who did the same.
+- When you both say yes, you can chat.
+- Block / report is on every chat.
+
+**Your profile**
+- Build a cartoon avatar (Santa hat included 🎅), pick your vibes, and use the same profile on any phone with a private link.
+
+## How it works
+
+```
+ ASI:One / Agentverse chat ──┐
+ Website "Ask Plug" chat ────┼──>  Plug (uAgent on Agentverse, Chat Protocol)
+ Email replies (AgentMail) ──┘          │   ASI1 model for understanding
+                                        ▼
+                               Supabase (Postgres)
+                                        ▲
+ Website (static, Vercel) ──────────────┘  only through safe database functions
+```
+
+- **`agent/agent.py`** is Plug. It's a uAgents agent hosted on Agentverse.
+  - Uses the Agent **Chat Protocol**, so it works in ASI:One.
+  - Uses the ASI1 model to understand requests.
+  - Every few seconds it checks the website chat queue and Plug's email inbox.
+- **`web/`** is the website: plain HTML, CSS and JavaScript, with no build step, deployed on Vercel.
+- **`supabase/migrations/`** holds the full database setup.
+  - Row-level security is on for every table.
+  - The website can only call specific `SECURITY DEFINER` functions (RSVP, join Secret Santa, swipe and so on).
+  - Hosts, organisers and guests are recognised by private link keys, so nobody needs a password.
+
+## Run it yourself
+
+1. **Database.** Create a Supabase project and run the files in `supabase/migrations/` in order.
+2. **Website.** Put your Supabase URL and publishable key at the top of `web/common.js`. Then deploy the `web/` folder to any static host (for example `vercel deploy web`).
+3. **Agent.** Create a hosted agent on Agentverse and paste in `agent/agent.py`. Add these in **Agent Secrets** (never in code):
+   - `SUPABASE_SERVICE_KEY`
+   - `AGENTMAIL_API_KEY`
+   - `AGENTMAIL_INBOX`
+   - optionally `ASI1_API_KEY`, `SUPABASE_URL`, `SITE_URL`
+
+   Then start the agent.
+4. **Tests.** To run the offline tests (they use a fake database and fake email), run `python agent/test_agent.py` and `python agent/test_chat.py`.
+
+## Credits
+
+- Avatars: the [DiceBear](https://www.dicebear.com) "Avataaars" style by Pablo Stanley (free for personal and commercial use).
+- Event mood photos: [Unsplash](https://unsplash.com).
+- A few small pieces (the invite and RSVP flow idea and some helper code) were adapted from our earlier project **Gather**. Everything else was built during Merry Shipmas.
+
+Made with 💚 in Lagos.

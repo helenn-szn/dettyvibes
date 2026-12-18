@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><head><title>My profile · DettyVibes</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0d"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/styles.css"><script src="/common.js"></script><link rel="stylesheet" href="/photo.css"><script src="/photo.js"></script><script src="/avatar.js"></script></head><body>
+<main class="wrap" id="app">
+  <h1 id="h">Make your vibe</h1>
+  <p class="muted" id="sub" style="margin:0 0 10px">Build your avatar and tell people what you're into. Only your first name and avatar show on events you're going to.</p>
+  <div class="builder">
+    <div class="preview">
+      <div id="big"></div>
+      <button class="btn ghost sm" id="shuffle" type="button">🎲 Shuffle</button>
+    </div>
+    <form id="f" class="panel" style="margin-top:0">
+      <label for="name">Your name</label><input id="name" required maxlength="40" placeholder="Tunmise">
+      <div id="parts"></div>
+      <label for="area">Your area</label><select id="area"><option value="">Pick your area</option></select>
+      <label>Your vibes <span class="muted">(pick up to 6)</span></label><div class="chips" id="vibes" style="margin:0"></div>
+      <label for="bio">One line about you <span class="muted">(optional)</span></label><input id="bio" maxlength="160" placeholder="Here for the jollof and the Amapiano">
+      <p style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn gold" id="save">Save my profile</button></p>
+      <p class="err" id="e"></p>
+    </form>
+  </div>
+  <div id="extra"></div>
+</main>
+<script>
+header('me', 'My profile');
+const VIBES = ['Afrobeats', 'Amapiano', 'Owambe', 'Concerts', 'Chill hangouts', 'Beach', 'Food', 'Games night', 'Church & carols', 'Clubbing', 'Live bands', 'Art & culture'];
+const sw = (list) => [list.length, (i) => `<span class="sw" style="background:#${list[i]}"></span>`];
+const words = (list) => [list.length, (i) => esc(list[i][1])];
+const PARTS = [
+  ['skin', 'Skin', ...sw(AV.skin)], ['hair', 'Hair or headwear', ...words(AV.hair)], ['hairColor', 'Hair colour', ...sw(AV.hairColor)],
+  ['eyes', 'Eyes', ...words(AV.eyes)], ['mouth', 'Mouth', ...words(AV.mouth)], ['glasses', 'Glasses', ...words(AV.glasses)], ['beard', 'Facial hair', ...words(AV.beard)],
+  ['clothes', 'Outfit', ...words(AV.clothes)], ['color', 'Outfit colour', ...sw(AV.color)], ['bg', 'Background', ...sw(AV.bg)],
+];
+let av = avNorm(AV_DEFAULT), picked = new Set(), me = myProfile();
+const nextUrl = param('next');
+const areaSel = $('#area');
+Object.keys(AREAS).forEach((a) => areaSel.insertAdjacentHTML('beforeend', `<option>${a}</option>`));
+function draw() {
+  $('#big').innerHTML = avatarSVG(av, 'xl');
+  $('#parts').innerHTML = PARTS.map(([k, label, n, show]) => `<label>${label}</label><div class="picks">${Array.from({ length: n }, (_, i) =>
+    `<button type="button" class="pick ${av[k] === i ? 'on' : ''}" data-k="${k}" data-i="${i}" aria-label="${label} ${i + 1}">${show(i)}</button>`).join('')}</div>`).join('');
+  $('#vibes').innerHTML = VIBES.map((v) => `<button type="button" class="chip ${picked.has(v) ? 'on' : ''}" data-v="${esc(v)}">${esc(v)}</button>`).join('');
+}
+$('#parts').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b) return; av[b.dataset.k] = +b.dataset.i; draw(); });
+$('#vibes').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; const v = b.dataset.v; if (picked.has(v)) picked.delete(v); else if (picked.size < 6) picked.add(v); draw(); });
+$('#shuffle').onclick = () => { av = avatarRandom(); draw(); };
+
+function remember(name, a) { const m = myProfile() || {}; saveMyProfile(Object.assign(m, { name: String(name || '').split(' ')[0], img: avatarURL(a) })); }
+async function load() {
+  const k = param('k'); // private link to restore on another phone
+  if (k) { me = { key: k }; saveMyProfile(me); history.replaceState(null, '', '/me.html' + (nextUrl ? '?next=' + encodeURIComponent(nextUrl) : '')); }
+  if (me && me.key) {
+    try {
+      const p = await rpc('get_my_profile', { p_key: me.key });
+      if (p) {
+        av = avNorm(p.avatar); remember(p.name, av); picked = new Set(p.vibes || []);
+        $('#name').value = p.name || ''; areaSel.value = p.area || ''; $('#bio').value = p.bio || '';
+        $('#h').textContent = `Hey ${p.name.split(' ')[0]} 👋`; $('#sub').textContent = 'Tweak your look or your vibes anytime.';
+        showExtra(p);
+      }
+    } catch {}
+  } else { av = avatarRandom(); const h = savedHere(); if (h && h.label !== 'you') areaSel.value = h.label; }
+  draw();
+}
+function showExtra(p) {
+  const going = p.going || [];
+  $('#extra').innerHTML = `<h2>You're going to</h2>${going.length ? `<div class="golist">${going.map((e) => `<a class="panel goitem" href="/e.html?id=${e.id}"><b>${esc(e.title)}</b><span class="muted">${esc(when(e.starts_at))} · ${esc(e.area || '')}</span></a>`).join('')}</div>`
+    : '<p class="muted">Nothing yet. Open any event and tap <b>I\'m going</b>, so your people can see you\'ll be there.</p><a class="btn ghost sm" href="/">Find the vibe</a>'}
+    <div class="panel"><b>Meet people & chats</b><p class="muted" style="margin:6px 0 10px">Swipe on people going to the same events, and chat with your matches.</p><a class="btn gold sm" href="/meet.html">Open my matches</a></div>
+    <div class="panel"><b>Use DettyVibes on another phone?</b><p class="muted" style="margin:6px 0 10px">This private link opens your profile anywhere. Don't share it with others.</p>
+    <button class="btn ghost sm" id="copy" type="button">Copy my private link</button></div>`;
+  $('#copy').onclick = (ev) => navigator.clipboard.writeText(`${location.origin}/me.html?k=${me.key}`).then(() => (ev.target.textContent = 'Copied ✓'));
+}
+$('#f').addEventListener('submit', async (ev) => {
+  ev.preventDefault(); const b = $('#save'); b.disabled = true; b.textContent = 'Saving…'; $('#e').textContent = '';
+  try {
+    const r = await rpc('save_profile', { p_key: me && me.key ? me.key : null, p_name: $('#name').value, p_avatar: av, p_area: areaSel.value, p_vibes: [...picked], p_bio: $('#bio').value });
+    me = { id: r.id, key: r.key }; saveMyProfile(me); remember($('#name').value, av);
+    if (areaSel.value) saveHere({ label: areaSel.value, ll: AREAS[areaSel.value] });
+    if (nextUrl && nextUrl.startsWith('/')) { location.href = nextUrl; return; }
+    b.textContent = 'Saved ✓'; setTimeout(() => { b.disabled = false; b.textContent = 'Save my profile'; }, 1500);
+    const p = await rpc('get_my_profile', { p_key: me.key }); if (p) { $('#h').textContent = `Hey ${p.name.split(' ')[0]} 👋`; showExtra(p); }
+  } catch (e) { $('#e').textContent = e.message; b.disabled = false; b.textContent = 'Save my profile'; }
+});
+load();
+</script></body></html>
