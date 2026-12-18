@@ -85,7 +85,7 @@ const ICONS = {
   me: I('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6.5 8-6.5s7 2 8 6.5"/>'),
 };
 const HAT = `<svg class="hat" viewBox="0 0 60 48"><path d="M8 38 C14 14 34 2 52 12 C44 16 42 26 44 36 Z" fill="#e63946"/><rect x="4" y="34" width="44" height="11" rx="5.5" fill="#fff"/><circle cx="52" cy="12" r="6" fill="#fff"/></svg>`;
-const LOGO_HTML = `<a class="logo" href="/" aria-label="DettyVibes home"><span class="d">d${HAT}</span>etty<span class="vb">vibes</span></a>`;
+const LOGO_HTML = `<a class="logo" href="/discover.html" aria-label="DettyVibes home"><span class="d">d${HAT}</span>etty<span class="vb">vibes</span></a>`;
 
 // ---- flat festive characters (original) and event art
 const MHAT = (x, y, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M-22 0 Q-6 -46 26 -30 Q14 -18 18 0 Z" fill="#e5383b"/><rect x="-26" y="-4" width="50" height="12" rx="6" fill="#fff"/><circle cx="27" cy="-31" r="7" fill="#fff"/></g>`;
@@ -121,7 +121,7 @@ function header(active, title) {
   let me = null; try { me = JSON.parse(localStorage.getItem('dv.me') || 'null'); } catch {}
   const face = me && me.img ? `<img class="meimg" src="${esc(me.img)}" alt="">` : `<span class="meimg none">${ICONS.me}</span>`;
   const meCard = `<a class="mecard ${active === 'me' ? 'on' : ''}" href="/me.html">${face}<span><b>${me && me.name ? esc(me.name) : 'Make your profile'}</b><small>${me && me.name ? 'My profile & matches' : 'Avatar, vibes, meet people'}</small></span></a>`;
-  const nav = [['discover', '/', 'Discover', ICONS.discover], ['host', '/host.html', 'Host an event', ICONS.host], ['santa', '/santa.html', 'Secret Santa', ICONS.gift], ['meet', '/meet.html', 'Meet people', ICONS.heart], ['plug', '#plug', 'Ask Plug (AI)', ICONS.plug]];
+  const nav = [['discover', '/discover.html', 'Discover', ICONS.discover], ['host', '/host.html', 'Host an event', ICONS.host], ['santa', '/santa.html', 'Secret Santa', ICONS.gift], ['meet', '/meet.html', 'Meet people', ICONS.heart], ['plug', '#plug', 'Ask Plug (AI)', ICONS.plug]];
   const tabs = [nav[0], nav[1], nav[2], nav[4], ['me', '/me.html', 'Me', me && me.img ? `<img class="tabme" src="${esc(me.img)}" alt="">` : ICONS.me]];
   const link = ([k, href, label, ic]) => `<a href="${href}" class="${active === k ? 'on' : ''}"${k === 'plug' ? ' data-plug' : ''}>${ic}<span>${label}</span></a>`;
   const main = document.querySelector('main');
@@ -136,7 +136,9 @@ function header(active, title) {
   main.replaceWith(shell);
   const col = shell.querySelector('.main');
   col.appendChild(main);
-  col.insertAdjacentHTML('beforeend', '<footer><a href="/about.html">What is DettyVibes?</a> · Merry Shipmas 2026 · Plug, our AI, runs on Fetch.ai Agentverse</footer>');
+  // in-app links to "/" mean the event list ("/" is now the landing page)
+  main.addEventListener('click', (e) => { const a = e.target.closest('a[href="/"]'); if (a) { e.preventDefault(); location.href = '/discover.html'; } });
+  col.insertAdjacentHTML('beforeend', '<footer><a href="/">What is DettyVibes?</a> · Merry Shipmas 2026 · Plug, our AI, runs on Fetch.ai Agentverse</footer>');
   plugSetup();
 }
 

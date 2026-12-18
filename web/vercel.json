@@ -1,1 +1,2 @@
-{ "headers": [ { "source": "/h.html", "headers": [ { "key": "X-Robots-Tag", "value": "noindex" } ] } ] }
+{ "headers": [ { "source": "/h.html", "headers": [ { "key": "X-Robots-Tag", "value": "noindex" } ] } ],
+  "redirects": [ { "source": "/about.html", "destination": "/", "permanent": false } ] }

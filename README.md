@@ -8,7 +8,7 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
 
 | | |
 |---|---|
-| 🌐 Website | https://dettyvibes.vercel.app (intro: /about.html) |
+| 🌐 Website | https://dettyvibes.vercel.app (app: /discover.html) |
 | 🤖 Plug on ASI:One | https://asi1.ai/ai/agent1qfx2wufnwusua7p08ysyz9ju9mjemrp97j3kwk6veajzarwlzpmvvd8j65g |
 | 🧩 Plug on Agentverse | https://agentverse.ai/agents/details/agent1qfx2wufnwusua7p08ysyz9ju9mjemrp97j3kwk6veajzarwlzpmvvd8j65g/profile |
 | ✉️ Plug's email | plug-dettyvibes@agentmail.to |

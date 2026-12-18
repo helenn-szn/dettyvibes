@@ -1,55 +1,161 @@
-<!doctype html><html lang="en"><head><title>DettyVibes · find the vibe, or throw it</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0d"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/styles.css"><script src="/common.js"></script><link rel="stylesheet" href="/photo.css"><script src="/photo.js"></script></head><body>
-<main class="wrap">
-  <section class="hero"><div>
-    <h1>Find the vibe, or throw it.</h1>
-    <p>Every Detty December plan near you, how far it is and how long it'll take. Nothing slaps? Host your own, or let Plug, our AI, plan it with you.</p>
-    <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="/host.html">Host an event</a><button class="btn ghost" data-plug>Ask Plug</button></div></div>
-    <div class="chars" id="chars"></div>
-  </section>
-  <div class="bar" id="events">
-    <button class="btn sm red" id="me">📍 Use my location</button>
-    <select id="area" aria-label="Or pick your area" style="max-width:220px"><option value="">…or pick your area</option></select>
-    <div class="search" style="flex:1;max-width:340px"><input id="q" placeholder="Search events, venues, artists" aria-label="Search events"></div>
-  </div>
-  <div class="chips" id="chips"></div>
-  <p class="muted" id="herelbl" style="font-size:13px;margin:-6px 0 12px"></p>
-  <div class="grid" id="list"><p class="muted">Loading the vibes…</p></div>
-  <p class="hint" style="margin-top:16px">Listings come from organisers and public pages; check time and tickets on the organiser's link. Travel times are rough Lagos-traffic guesses. Tap Directions for live ones.</p>
-</main>
-<script>
-document.querySelector('.search').insertAdjacentHTML('afterbegin', ICONS.search);
-header('discover', 'Discover');
-$('#chars').innerHTML = [[0,10,2],[110,30,1],[40,60,3]].map(([x,y,i]) => MASCOTS[i].replace('<svg ', `<svg style="left:${x}px;top:${y}px" `)).join('');
-const sel = $('#area');
-Object.keys(AREAS).forEach((a) => sel.insertAdjacentHTML('beforeend', `<option>${a}</option>`));
-let here = savedHere(), events = [], filter = 'all', q = '', GC = {};
-const FILTERS = [['all','All'],['weekend','This weekend'],['concert','Concerts'],['party','Parties'],['festival','Festivals'],['hosted','Hosted by people']];
-function drawChips() { $('#chips').innerHTML = FILTERS.map(([k,l]) => `<button class="chip ${filter===k?'on':''}" data-f="${k}">${l}</button>`).join(''); }
-$('#chips').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; drawChips(); draw(); } });
-$('#q').addEventListener('input', (e) => { q = e.target.value.toLowerCase().trim(); draw(); });
-function lagos(d) { return new Date(new Date(d).toLocaleString('en-US', { timeZone: 'Africa/Lagos' })); }
-function weekend(s) { const d = lagos(s), now = lagos(Date.now()); const sat = new Date(now); sat.setDate(now.getDate() + ((6 - now.getDay() + 7) % 7)); sat.setHours(0,0,0,0); const fri = new Date(sat); fri.setDate(sat.getDate()-1); fri.setHours(17); const mon = new Date(sat); mon.setDate(sat.getDate()+2); return d >= fri && d < mon; }
-function draw() {
-  $('#herelbl').textContent = here ? `Distances from ${here.label === 'you' ? 'your location' : here.label}` : '';
-  if (here && here.label !== 'you') sel.value = here.label;
-  let rows = events.filter((e) => filter === 'all' || (filter === 'weekend' ? weekend(e.starts_at) : filter === 'hosted' ? (e.source === 'host' || e.party_id) : e.kind === filter));
-  if (q) rows = rows.filter((e) => [e.title, e.address, e.area, e.kind, e.host_name].join(' ').toLowerCase().includes(q));
-  rows = rows.map((e) => ({ ...e, t: trip(here && here.ll, e.lat, e.lng) }));
-  if (here) rows.sort((a, b) => lagos(a.starts_at).toDateString() === lagos(b.starts_at).toDateString() ? (a.t?.km ?? 999) - (b.t?.km ?? 999) : new Date(a.starts_at) - new Date(b.starts_at));
-  $('#list').innerHTML = rows.length ? rows.map((e) => {
-    const tix = safeUrl(e.ticket_url) || safeUrl(e.source_url);
-    return `<article class="ev ${colorOf(e)}">${artHTML(e)}
-      <div class="tags">${e.party_id ? '<span class="tag">Public party</span>' : e.source === 'host' ? '<span class="tag">Hosted</span>' : `<span class="tag">${esc(e.kind || 'event')}</span>`}${e.price_text ? `<span class="tag">${esc(e.price_text)}</span>` : ''}</div>
-      <h3>${esc(e.title)}</h3><div class="when">${esc(when(e.starts_at))}</div>
-      <div class="where">📍 ${esc((e.address || e.area || '').split(',')[0])}${e.t ? ` · <b>${e.t.text}</b>` : ''}</div>
-      ${tiles(e.starts_at)}${GC[e.id] ? `<div class="crowd">👥 ${GC[e.id]} going</div>` : ''}
-      <div class="row"><div class="acts"><a class="btn lite" href="/e.html?id=${e.id}">Details</a>${tix ? `<a class="btn" href="${esc(tix)}" target="_blank" rel="noopener">${e.party_id ? 'Join' : 'Tickets'} ↗</a>` : ''}${e.lat ? `<a class="btn" href="${directions(e.lat, e.lng)}" target="_blank" rel="noopener">Directions ↗</a>` : ''}</div></div>
-    </article>`; }).join('') : '<div class="panel">No vibes match yet. <a href="/host.html">Host one?</a> Or <a href="#plug" data-plug>ask Plug</a>.</div>';
+<!doctype html><html lang="en"><head><title>DettyVibes · Your December plug</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0d">
+<meta name="description" content="Find the vibe, or throw it. Lagos events near you, parties planned by Plug our AI, Secret Santa, and people to go with.">
+<meta property="og:title" content="DettyVibes · Your December plug"><meta property="og:description" content="Find the vibe, or throw it.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/photo.css"><script src="/common.js"></script><script src="/avatar.js"></script>
+<style>
+body{overflow-x:hidden}.fab{display:none!important}
+.wx{max-width:1180px;margin:0 auto;padding-left:22px;padding-right:22px}
+.bg{font-family:'Bricolage Grotesque',sans-serif;letter-spacing:-.04em}
+.top{display:flex;align-items:center;justify-content:space-between;padding-top:18px;padding-bottom:18px}
+.top .logo{margin:0}
+.tb{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:12px 20px;font:700 14px Inter,sans-serif;text-decoration:none;border:0;cursor:pointer;white-space:nowrap}
+.tb.l{background:var(--lime);color:#14190a}.tb.o{background:transparent;color:#fff;border:1.5px solid #3a3a44}.tb.k{background:#0b0b0d;color:#fff}.tb.w{background:#fff;color:#0b0b0d}
+.tb.xl{padding:17px 28px;font-size:16px}
+/* hero */
+.hero4{display:grid;grid-template-columns:1.05fr .95fr;gap:24px;align-items:center;padding-top:26px;padding-bottom:40px;position:relative}
+.hero4 h1{font-size:clamp(56px,8.6vw,118px);line-height:.88;margin:0;font-weight:800}
+.tag2{display:inline-block;background:var(--lime);color:#14190a;border-radius:.16em;padding:0 .14em .06em;transform:rotate(-3deg);box-shadow:.06em .06em 0 #8f6bff}
+.hero4 .lead{font-size:clamp(17px,1.8vw,20px);color:#b5b5c0;max-width:470px;margin:26px 0 28px}
+.hero4 .cta{display:flex;gap:10px;flex-wrap:wrap}
+.blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.45;z-index:-1}
+.b1{width:420px;height:420px;background:#8f6bff;right:2%;top:40px}.b2{width:300px;height:300px;background:#ff9f1c;right:28%;bottom:-40px;opacity:.28}
+.stagephone{position:relative;height:620px}
+.ph{position:absolute;left:50%;top:10px;transform:translateX(-50%) rotate(3deg);width:292px;height:600px;border-radius:44px;background:#000;padding:10px;box-shadow:0 0 0 2px #2a2a33,0 50px 90px rgba(0,0,0,.6);display:block}
+.ph .s{width:100%;height:100%;border-radius:35px;overflow:hidden;background:#0b0b0d}
+.ph iframe{width:390px;height:780px;border:0;transform:scale(.6975);transform-origin:0 0;pointer-events:none}
+.stk{position:absolute;z-index:2;background:#fff;color:#0b0b0d;border-radius:18px;padding:10px 14px;font-weight:700;font-size:14px;display:flex;align-items:center;gap:10px;box-shadow:0 18px 34px rgba(0,0,0,.45);white-space:nowrap;animation:bob 5s ease-in-out infinite}
+.stk small{display:block;font-weight:500;color:#666;font-size:12px}
+.stk .f{width:34px;height:34px;flex:none}
+.stk.s1{left:-2%;top:110px;transform:rotate(-5deg)}.stk.s2{right:-3%;top:250px;background:var(--lime);transform:rotate(4deg);animation-delay:-1.6s}.stk.s3{left:2%;bottom:90px;background:#8f6bff;color:#fff;transform:rotate(-3deg);animation-delay:-3.2s}.stk.s3 small{color:#e6deff}
+@keyframes bob{0%,100%{translate:0 0}50%{translate:0 -10px}}
+/* ticker */
+.tick{background:var(--lime);color:#14190a;transform:rotate(-1.6deg);margin:40px -20px 0;overflow:hidden;border-top:3px solid #0b0b0d;border-bottom:3px solid #0b0b0d}
+.tick .row{display:flex;gap:34px;width:max-content;padding:16px 0;animation:slide 32s linear infinite;font:800 clamp(22px,3vw,34px) 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.tick .row span::after{content:'✺';margin-left:34px;color:#8f6bff}
+@keyframes slide{to{transform:translateX(-50%)}}
+/* bento */
+.sec{padding-top:110px}
+.sec h2{font-size:clamp(36px,5.4vw,66px);line-height:.95;margin:0 0 14px;font-weight:800}
+.sec .sub{color:#a7a7b2;font-size:18px;margin:0 0 34px;max-width:520px}
+.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+.tile{border-radius:30px;padding:30px;position:relative;overflow:hidden;text-decoration:none;display:flex;flex-direction:column;min-height:360px;transition:transform .2s}
+a.tile:hover{transform:translateY(-4px) rotate(-.4deg)}
+.tile h3{font:800 clamp(28px,3.2vw,40px)/.98 'Bricolage Grotesque',sans-serif;letter-spacing:-.035em;margin:0}
+.tile p{margin:10px 0 0;font-size:15.5px;max-width:330px;font-weight:500}
+.tile .go{position:absolute;top:24px;right:24px;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:20px;background:rgba(0,0,0,.12)}
+.t-find{grid-column:span 4;background:#16161b;border:1px solid #26262e;color:#fff}.t-find p{color:#a7a7b2}
+.t-plug{grid-column:span 2;background:#8f6bff;color:#fff}
+.t-santa{grid-column:span 3;background:var(--orange);color:#1a0f00}
+.t-meet{grid-column:span 3;background:#ff5fa2;color:#fff}
+.evs{display:flex;gap:14px;margin-top:auto;padding-top:26px}
+.ec{flex:1;min-width:0;border-radius:18px;overflow:hidden;background:#222229;text-decoration:none;color:#fff}
+.ec .im{aspect-ratio:16/11;background:#2a2a31 center/cover}
+.ec .tx{padding:10px 12px 12px}.ec b{display:block;font:800 15px/1.1 'Bricolage Grotesque',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ec small{color:#a7a7b2;font-size:12px}
+.ec .d{display:inline-block;margin-top:6px;background:var(--lime);color:#14190a;font-weight:700;font-size:11px;border-radius:99px;padding:2px 8px}
+.bub2{margin-top:auto;padding-top:22px;display:flex;flex-direction:column;gap:8px}
+.bub2 div{padding:10px 13px;border-radius:16px;font-size:14px;line-height:1.3;max-width:92%}
+.bub2 .u{align-self:flex-end;background:#fff;color:#111;border-bottom-right-radius:5px;font-weight:600}
+.bub2 .b{background:#0b0b0d;color:#fff;border-bottom-left-radius:5px}
+.vz{margin-top:auto;padding-top:24px;display:flex;justify-content:flex-end}
+.gift{background:#fff;color:#0b0b0d;border-radius:20px;padding:14px 16px;display:flex;gap:12px;align-items:center;transform:rotate(-3deg);box-shadow:0 18px 30px rgba(90,40,0,.3);max-width:330px}
+.gift .f{width:60px;height:60px;flex:none}.gift small{color:#777;font-size:12px;display:block}.gift b{font:800 19px 'Bricolage Grotesque',sans-serif;display:block}.gift i{font-style:normal;font-size:13px;color:#444}
+.cards{position:relative;width:260px;height:140px}
+.mc{position:absolute;left:0;right:0;bottom:0;height:120px;background:#fff;color:#0b0b0d;border-radius:22px;padding:12px;display:flex;gap:12px;align-items:center;box-shadow:0 18px 30px rgba(90,0,40,.3)}
+.mc.back{transform:rotate(-8deg) translate(-14px,-6px);opacity:.55}.mc.front{transform:rotate(4deg)}
+.mc .f{width:84px;height:84px;flex:none}.mc b{font:800 20px 'Bricolage Grotesque',sans-serif;display:block}.mc small{color:#666;font-size:12px}
+.mc .lk{display:inline-block;margin-top:6px;background:#ffe0ee;color:#c2185b;font-weight:800;font-size:11px;border-radius:99px;padding:3px 8px}
+/* how */
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.st{border-top:3px solid #2a2a33;padding-top:20px}
+.st .n{font:800 56px/1 'Bricolage Grotesque',sans-serif;color:var(--lime);letter-spacing:-.04em}
+.st b{display:block;font:800 22px 'Bricolage Grotesque',sans-serif;margin:8px 0 4px;letter-spacing:-.02em}.st span{color:#a7a7b2;font-size:15px}
+/* end */
+.fin{margin-top:120px;background:var(--lime);color:#14190a;border-radius:36px;padding:70px 30px;text-align:center;position:relative;overflow:hidden}
+.fin h2{font-size:clamp(46px,8vw,100px);line-height:.9;margin:0;font-weight:800}
+.fin .cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:28px}
+.fin .m{position:absolute;width:120px}.fin .m svg{width:100%}.fin .m1{left:3%;bottom:-10px;transform:rotate(-10deg)}.fin .m2{right:3%;top:10px;transform:rotate(12deg)}
+.ft{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#8b8b95;font-size:13px;padding-top:28px;padding-bottom:40px}
+.ft a{color:#8b8b95}
+.rv{opacity:0;transform:translateY(26px);transition:opacity .7s,transform .7s}.rv.in{opacity:1;transform:none}
+@media(max-width:900px){
+  .hero4{grid-template-columns:1fr;padding-top:8px}.stagephone{height:560px}.ph{width:262px;height:540px}.ph iframe{transform:scale(.6205)}
+  .stk{font-size:13px;padding:8px 11px}.stk.s1{left:0;top:60px}.stk.s2{right:0;top:230px}.stk.s3{left:0;bottom:60px}
+  .bento{grid-template-columns:1fr}.tile{grid-column:auto!important;min-height:0;padding:24px;border-radius:26px}
+  .evs{overflow-x:auto;scroll-snap-type:x mandatory}.ec{flex:0 0 200px;scroll-snap-align:start}
+  .how{grid-template-columns:1fr}.sec{padding-top:80px}.fin{margin-top:80px;padding:56px 20px;border-radius:28px}.fin .m{width:64px}.fin .m2{top:auto;bottom:-6px;right:2%}.tile h3{padding-right:52px}
+  .top .tb.o{display:none}
 }
-$('#me').addEventListener('click', async (ev) => { const b = ev.target; b.disabled = true; b.textContent = 'Finding you…'; try { here = await locateMe(); saveHere(here); sel.value = ''; } catch (e) { alert(e.message); } b.disabled = false; b.textContent = '📍 Use my location'; draw(); });
-sel.addEventListener('change', () => { here = sel.value ? { label: sel.value, ll: AREAS[sel.value] } : null; saveHere(here); draw(); });
-drawChips();
-rest('events?select=id,title,kind,area,address,lat,lng,starts_at,price_text,ticket_url,source_url,flyer_url,party_id,source,host_name,photo_url,photo_credit,photo_link&order=starts_at.asc&starts_at=gte.' + new Date(Date.now() - 3 * 3600e3).toISOString())
-  .then((r) => { events = r; draw(); rpc('going_counts', { p_ids: r.map((e) => e.id) }).then((g) => { GC = g || {}; draw(); }).catch(() => {}); }).catch((e) => ($('#list').innerHTML = `<p class="err">${esc(e.message)}</p>`));
-setInterval(draw, 60000);
-</script></body></html>
+@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.tick .row,.stk{animation:none}}
+</style></head><body>
+
+<header class="wx top"><span id="logo"></span><div style="display:flex;gap:8px"><button class="tb o" data-plug>Ask Plug</button><a class="tb l" href="/discover.html">Open the app</a></div></header>
+
+<section class="wx hero4">
+  <div class="blob b1"></div><div class="blob b2"></div>
+  <div>
+    <h1 class="bg">Your <span class="tag2">detty</span><br>December<br>plug.</h1>
+    <p class="lead">Find what's on near you, throw your own party, run Secret Santa and meet people going. Plug, our AI, handles the stress.</p>
+    <div class="cta"><a class="tb l xl" href="/discover.html">Find the vibe</a><a class="tb o xl" href="/host.html">Throw a party</a></div>
+  </div>
+  <div class="stagephone">
+    <a class="ph" href="/discover.html" aria-label="Open DettyVibes"><div class="s"><iframe src="/discover.html" title="DettyVibes app" tabindex="-1"></iframe></div></a>
+    <div class="stk s1"><span class="f" id="f1"></span><span>Tola is going<small>Beach owambe · Sat</small></span></div>
+    <div class="stk s2">🚗 15 min from you</div>
+    <div class="stk s3">✉️ Plug sent 15 invites<small>6 coming already</small></div>
+  </div>
+</section>
+
+<div class="tick" aria-hidden="true"><div class="row" id="tick"></div></div>
+
+<section class="wx sec">
+  <h2 class="bg rv">One app for<br>the whole December.</h2>
+  <p class="sub rv">No more scattered group chats. Everything in one place.</p>
+  <div class="bento">
+    <a class="tile t-find rv" href="/discover.html"><span class="go">↗</span><h3>Find the vibe</h3><p>Concerts, owambes and beach days in Lagos, with how far each one is from you.</p><div class="evs" id="evs"></div></a>
+    <div class="tile t-plug rv" data-plug style="cursor:pointer"><span class="go">💬</span><h3>Plug throws it with you</h3><p>Our AI sends invites, reads replies and sorts the potluck.</p>
+      <div class="bub2"><div class="u">Hangout in Yaba, 15 people, potluck</div><div class="b">Say less 🎄 Drop the emails, I'll invite everyone.</div></div></div>
+    <a class="tile t-santa rv" href="/santa.html"><span class="go">↗</span><h3>Secret Santa,<br>no wahala</h3><p>One link. Everyone adds a wishlist. Names drawn in secret.</p>
+      <div class="vz"><div class="gift"><span class="f" id="f2"></span><div><small>🤫 You're buying for</small><b>Ada</b><i>Perfume, anything purple</i></div></div></div></a>
+    <a class="tile t-meet rv" href="/meet.html"><span class="go">↗</span><h3>Meet your people</h3><p>Swipe on others going to the same event. Chat when you both say yes. 18+.</p>
+      <div class="vz"><div class="cards"><div class="mc back"></div><div class="mc front"><span class="f" id="f3"></span><div><b>Emeka</b><small>Amapiano · Lekki</small><br><span class="lk">Likes you 💜</span></div></div></div></div></a>
+  </div>
+</section>
+
+<section class="wx sec">
+  <h2 class="bg rv">Throw a party in<br>three messages.</h2>
+  <div class="how" style="margin-top:34px">
+    <div class="st rv"><div class="n">01</div><b>Tell Plug the plan</b><span>"Christmas hangout, Yaba, 27th, potluck." That's it.</span></div>
+    <div class="st rv"><div class="n">02</div><b>Drop your guests</b><span>Plug emails everyone a personal invite link.</span></div>
+    <div class="st rv"><div class="n">03</div><b>Watch it fill up</b><span>Guests reply in plain words. Plug updates the list and the potluck.</span></div>
+  </div>
+</section>
+
+<section class="wx"><div class="fin rv">
+  <span class="m m1" id="m1"></span><span class="m m2" id="m2"></span>
+  <h2 class="bg">Find the vibe,<br>or throw it.</h2>
+  <div class="cta"><a class="tb k xl" href="/discover.html">Open DettyVibes</a><a class="tb w xl" target="_blank" rel="noopener" href="https://asi1.ai/ai/agent1qfx2wufnwusua7p08ysyz9ju9mjemrp97j3kwk6veajzarwlzpmvvd8j65g">Chat with Plug on ASI:One ↗</a></div>
+</div></section>
+
+<footer class="wx ft"><span>DettyVibes · Merry Shipmas 2026 · Plug runs on Fetch.ai Agentverse</span><span><a href="https://github.com/helenn-szn/dettyvibes" target="_blank" rel="noopener">GitHub</a> · <a href="mailto:plug-dettyvibes@agentmail.to">Email Plug</a></span></footer>
+
+<script>
+$('#logo').outerHTML = LOGO_HTML.replace('href="/discover.html"', 'href="/"');
+const W = ['Owambe', 'Amapiano nights', 'Beach days', 'Carols', 'Concerts', 'Secret Santa', 'Potluck', 'Game night', 'Jollof wars', 'Detty December'];
+$('#tick').innerHTML = [...W, ...W].map((w) => `<span>${w}</span>`).join('');
+$('#f1').innerHTML = avatarSVG({ v: 2, skin: 0, hair: 3, color: 4, bg: 0, eyes: 0, mouth: 0 });
+$('#f2').innerHTML = avatarSVG({ v: 2, skin: 1, hair: 7, color: 3, bg: 3, eyes: 0, mouth: 0 });
+$('#f3').innerHTML = avatarSVG({ v: 2, skin: 0, hair: 0, beard: 2, color: 2, bg: 2, eyes: 2, mouth: 1 });
+$('#m1').innerHTML = MASCOTS[1]; $('#m2').innerHTML = MASCOTS[3];
+(async () => {
+  try {
+    const now = new Date(Date.now() - 6 * 3600e3).toISOString();
+    const evs = (await rest(`events?select=id,title,starts_at,area,lat,lng,photo_url,flyer_url&starts_at=gte.${now}&order=starts_at&limit=15`)).filter((e) => e.photo_url || e.flyer_url).slice(0, 3);
+    $('#evs').innerHTML = evs.map((e) => { const t = trip(AREAS.Yaba, e.lat, e.lng); return `<span class="ec"><span class="im" style="display:block;background-image:url('${esc(safeUrl(e.flyer_url) || safeUrl(e.photo_url))}')"></span><span class="tx" style="display:block"><b>${esc(e.title)}</b><small>${esc(when(e.starts_at))}</small>${t ? `<br><span class="d">🚗 ${esc(t.text.split('~')[1].replace(' by road', ''))} from Yaba</span>` : ''}</span></span>`; }).join('');
+  } catch {}
+})();
+const io = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { threshold: .12 });
+$$('.rv').forEach((el) => io.observe(el));
+plugSetup();
+</script>
+</body></html>
