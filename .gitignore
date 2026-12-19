@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 .env
 .vercel/
+
+# local agent storage from tests
+agent/*_data.json

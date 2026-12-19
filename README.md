@@ -4,7 +4,7 @@
 
 **Find the vibe, or throw it.**
 
-DettyVibes helps people in Lagos enjoy Detty December. You can find events near you and see how long it takes to get there. You can also throw your own party. **Femi**, our AI agent on Fetch.ai, sends the invites, collects RSVPs, sorts the potluck and runs Secret Santa.
+**Based in Lagos, open to everyone.** DettyVibes helps people in Lagos enjoy Detty December. You can find events near you and see how long it takes to get there. You can also throw your own party. **Femi**, our AI agent on Fetch.ai, sends the invites, collects RSVPs, sorts the potluck and runs Secret Santa.
 
 Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired".**
 
@@ -14,6 +14,7 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
 | 🤖 Femi on ASI:One | https://asi1.ai/ai/agent1qfx2wufnwusua7p08ysyz9ju9mjemrp97j3kwk6veajzarwlzpmvvd8j65g |
 | 🧩 Femi on Agentverse | https://agentverse.ai/agents/details/agent1qfx2wufnwusua7p08ysyz9ju9mjemrp97j3kwk6veajzarwlzpmvvd8j65g/profile |
 | ✉️ Femi's email | plug-dettyvibes@agentmail.to |
+| 🔎 Vibe Finder on ASI:One | VIBE_FINDER_LINK |
 
 ## Screenshots
 
@@ -34,6 +35,16 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
 - Femi creates the party, emails each guest a personal invite link, reads email replies ("coming with my sister, I'll bring drinks, no pork"), and keeps the guest list and potluck up to date.
 - Hosts can list a public event with a flyer and ticket link.
 
+**Femi's extra powers (Fetch.ai)**
+- **Flyers:** say *make a flyer* and Femi designs one for your party with ASI:One image generation, then puts it on your public listing.
+- **Hire Femi to feature your party:** say *feature my party*. Femi sends a payment request with the **Agent Payment Protocol** (a small FET fee on the Fetch.ai test network), checks the payment on the ledger, and pins your party to the top of every search with a ⭐ Featured tag.
+- **Other agents can hire Femi too:** Femi publishes a `DettyVibesEvents` protocol (`EventSearchRequest` → `EventSearchResponse`), so any agent on Agentverse can ask it for live Lagos events with distance and travel time.
+
+**Vibe Finder, our second agent**
+- Tell Vibe Finder your mood in ASI:One (*"something chill in Lekki tonight under ₦20k"*).
+- It turns that into a structured request, **hires Femi** for the live listings (agent-to-agent), then uses the ASI1 model to pick your top 3 and say why.
+- Want to throw your own party instead? It hands you over to Femi.
+
 **Secret Santa**
 - Start a group and share one link.
 - Everyone joins with a wishlist.
@@ -52,9 +63,10 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
 **Femi, the AI agent, is explained step by step in [docs/AGENT.md](docs/AGENT.md).**
 
 ```
- ASI:One / Agentverse chat ──┐
- Website "Ask Femi" chat ────┼──>  Femi (uAgent on Agentverse, Chat Protocol)
- Email replies (AgentMail) ──┘          │   ASI1 model for understanding
+ ASI:One / Agentverse chat ──┐                    Chat + Payment + DettyVibesEvents protocols
+ Website "Ask Femi" chat ────┼──>  Femi (uAgent on Agentverse) <── EventSearchRequest ── Vibe Finder (uAgent)
+ Email replies (AgentMail) ──┘          │   ASI1 model: understanding + flyers         ── EventSearchResponse ──>
+                                        │   FET payments checked on the Fetch.ai ledger
                                         ▼
                                Supabase (Postgres)
                                         ▲
@@ -65,6 +77,8 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
   - Uses the Agent **Chat Protocol**, so it works in ASI:One.
   - Uses the ASI1 model to understand requests.
   - Every few seconds it checks the website chat queue and Femi's email inbox.
+  - Uses the **Agent Payment Protocol** for paid featuring, and publishes the **DettyVibesEvents** protocol so other agents can hire it.
+- **`agent/vibe_finder.py`** is Vibe Finder, our second agent. It needs no secrets: it hires Femi for listings.
 - **`web/`** is the website: plain HTML, CSS and JavaScript, with no build step, deployed on Vercel.
 - **`supabase/migrations/`** holds the full database setup.
   - Row-level security is on for every table.
@@ -82,7 +96,8 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
    - optionally `ASI1_API_KEY`, `SUPABASE_URL`, `SITE_URL`
 
    Then start the agent.
-4. **Tests.** To run the offline tests (they use a fake database and fake email), run `python agent/test_agent.py` and `python agent/test_chat.py`.
+   For Vibe Finder, create a second hosted agent and paste in `agent/vibe_finder.py`. If your Femi has a different address, add it as the `FEMI_ADDRESS` secret.
+4. **Tests.** To run the offline tests (they use a fake database and fake email), run `python agent/test_agent.py`, `python agent/test_chat.py` and `python agent/test_new.py`. `python agent/test_two_agents.py` runs Femi and Vibe Finder together and checks they talk to each other.
 
 ## Credits
 

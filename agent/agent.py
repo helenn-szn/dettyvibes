@@ -26,9 +26,13 @@ import re
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
+import asyncio
+import base64
+from typing import List, Optional
+
 import requests
 from openai import OpenAI
-from uagents import Agent, Context, Protocol
+from uagents import Agent, Context, Model, Protocol
 from uagents_core.contrib.protocols.chat import (
     ChatAcknowledgement,
     ChatMessage,
@@ -37,6 +41,55 @@ from uagents_core.contrib.protocols.chat import (
     TextContent,
     chat_protocol_spec,
 )
+try:  # if this Agentverse image has no payment protocol, Femi still runs; only paid featuring is off
+    from uagents_core.contrib.protocols.payment import (
+        CancelPayment,
+        CommitPayment,
+        CompletePayment,
+        Funds,
+        RejectPayment,
+        RequestPayment,
+        payment_protocol_spec,
+    )
+    PAYMENTS = True
+except ImportError:
+    PAYMENTS = False
+
+
+# ---------------------------------------------------------------- "hire Femi": messages other agents can send
+# Any agent on Agentverse can ask Femi for Lagos December events with these. Vibe Finder (our second agent)
+# uses them. Keep these classes identical in every agent that talks to Femi.
+
+class EventSearchRequest(Model):
+    request_id: str
+    area: Optional[str] = None
+    kind: Optional[str] = None
+    date_from: Optional[str] = None
+    date_to: Optional[str] = None
+    budget_max_ngn: Optional[int] = None
+    limit: int = 5
+
+
+class EventInfo(Model):
+    title: str
+    starts_at: Optional[str] = None
+    when: str = ""
+    area: Optional[str] = None
+    address: Optional[str] = None
+    kind: Optional[str] = None
+    price_min_ngn: Optional[int] = None
+    km: Optional[float] = None
+    travel: Optional[str] = None
+    url: str = ""
+    public_party: bool = False
+    featured: bool = False
+
+
+class EventSearchResponse(Model):
+    request_id: str
+    area_label: Optional[str] = None
+    events: List[EventInfo] = []
+    error: Optional[str] = None
 
 # ---------------------------------------------------------------- settings
 
@@ -321,7 +374,7 @@ Read the user's latest message (and the short history) and reply with ONE JSON o
 
 {
  "action": one of "find_events", "create_party", "update_party", "add_guests", "send_invites", "status",
-           "make_public", "secret_santa", "switch_party", "help", "chat",
+           "make_public", "secret_santa", "switch_party", "make_flyer", "feature_party", "help", "chat",
  "area": place the user is in or asks about, or null,
  "kind": "concert" | "party" | "festival" | "carol" | "beach" | "food" | null,
  "date_from": "YYYY-MM-DD" or null, "date_to": "YYYY-MM-DD" or null,
@@ -342,6 +395,7 @@ Rules:
 - Changing time/place/budget of their party -> update_party. Names with emails -> add_guests.
 - "send the invites / invite them" -> send_invites. "who's coming / how is my party" -> status.
 - "make it public / let others join" -> make_public. "Secret Santa / draw names" -> secret_santa.
+- "make / design a flyer, poster or banner" -> make_flyer. "feature / promote / boost / pin my party, put it on top" -> feature_party.
 - Relative dates: today is {today} (Lagos). "this weekend" = the coming Saturday and Sunday.
 - Only fill fields the user actually gave. Never invent emails.
 """
@@ -356,11 +410,39 @@ def understand(text: str, s: dict) -> dict:
 
 # ---------------------------------------------------------------- actions
 
+FEATURED = "\u2b50 Featured \u00b7 "  # paid boost: a featured party's public listing starts with this
+
+
+def is_featured(r: dict) -> bool:
+    return str(r.get("title") or "").startswith(FEATURED)
+
+
 def do_find_events(i: dict, s: dict) -> str:
     area = i.get("area") or s.get("area")
-    here = locate(area) if area else None
+    rows, here = search_events(i, area)
     if here:
         s["area"] = area
+    if not rows:
+        return ("Nothing on for those dates yet. \U0001F914 Why not throw your own? "
+                "Tell me something like: *plan a Christmas hangout on the 26th at my place in Yaba for 15 people*.")
+    lines = [f"\U0001F384 The vibes{f' near **{here[2]}**' if here else ''} rn:", ""]
+    for n, r in enumerate(rows[:7], 1):
+        price = (f" \u00b7 from {naira(r['price_min_ngn'])}" if r.get("price_min_ngn") is not None else "")
+        dist = f"\n   \U0001F4CD {trip_words(r['_km'])}" if here and r.get("_km") is not None else ""
+        tag = " \u2b50 *public party, anyone can join*" if r.get("party_id") and not is_featured(r) else ""
+        link = f"{SITE_URL}/e.html?id={r['id']}"
+        lines.append(f"{n}. **{r['title']}**{tag}\n   {nice_when(r['starts_at'])} \u00b7 {r.get('address') or r.get('area')}{price}{dist}"
+                     + (f"\n   More: {link}" if link else ""))
+    if not here:
+        lines += ["", "Tell me your area (e.g. *I'm in Yaba*) and I'll show how far each one is."]
+    lines += ["", "Nothing slaps? Say *throw a party* and we'll plan yours. \U0001F389"]
+    return "\n".join(lines)
+
+
+def search_events(i: dict, area=None):
+    """Upcoming events matching the filters in i, nearest first within each day, featured parties on top.
+    Returns (rows, here) where here is (lat, lng, label) or None."""
+    here = locate(area) if area else None
     start = now()
     if i.get("date_from"):
         d = parse_dt(i["date_from"] + "T00:00:00+01:00")
@@ -377,25 +459,21 @@ def do_find_events(i: dict, s: dict) -> str:
     if i.get("budget_max_ngn"):
         cap = int(i["budget_max_ngn"])
         rows = [r for r in rows if r.get("price_min_ngn") is None or r["price_min_ngn"] <= cap]
+    for r in rows:
+        r["_km"] = km_between((here[0], here[1]), (r["lat"], r["lng"])) if here and r.get("lat") else None
+    day = lambda r: (parse_dt(r.get("starts_at")) or start).date()
     if here:
-        for r in rows:
-            r["_km"] = km_between((here[0], here[1]), (r["lat"], r["lng"])) if r.get("lat") else None
-        rows.sort(key=lambda r: (parse_dt(r["starts_at"]).date(), r["_km"] if r["_km"] is not None else 99))
-    if not rows:
-        return ("Nothing on for those dates yet. \U0001F914 Why not throw your own? "
-                "Tell me something like: *plan a Christmas hangout on the 26th at my place in Yaba for 15 people*.")
-    lines = [f"\U0001F384 The vibes{f' near **{here[2]}**' if here else ''} rn:", ""]
-    for n, r in enumerate(rows[:7], 1):
-        price = (f" \u00b7 from {naira(r['price_min_ngn'])}" if r.get("price_min_ngn") is not None else "")
-        dist = f"\n   \U0001F4CD {trip_words(r['_km'])}" if here and r.get("_km") is not None else ""
-        tag = " \u2b50 *public party, anyone can join*" if r.get("party_id") else ""
-        link = f"{SITE_URL}/e.html?id={r['id']}"
-        lines.append(f"{n}. **{r['title']}**{tag}\n   {nice_when(r['starts_at'])} \u00b7 {r.get('address') or r.get('area')}{price}{dist}"
-                     + (f"\n   More: {link}" if link else ""))
-    if not here:
-        lines += ["", "Tell me your area (e.g. *I'm in Yaba*) and I'll show how far each one is."]
-    lines += ["", "Nothing slaps? Say *throw a party* and we'll plan yours. \U0001F389"]
-    return "\n".join(lines)
+        rows.sort(key=lambda r: (day(r), r["_km"] if r["_km"] is not None else 99))
+    rows.sort(key=lambda r: not is_featured(r))  # stable sort: featured first, the rest keep their order
+    return rows, here
+
+
+def event_info(r: dict, here) -> "EventInfo":
+    return EventInfo(title=r.get("title") or "", starts_at=r.get("starts_at"), when=nice_when(r.get("starts_at")),
+                     area=r.get("area"), address=r.get("address"), kind=r.get("kind"), price_min_ngn=r.get("price_min_ngn"),
+                     km=round(r["_km"] * 1.35, 1) if here and r.get("_km") is not None else None,
+                     travel=trip_words(r["_km"]) if here and r.get("_km") is not None else None,
+                     url=f"{SITE_URL}/e.html?id={r['id']}", public_party=bool(r.get("party_id")), featured=is_featured(r))
 
 
 def _starts_at(pi: dict):
@@ -430,6 +508,7 @@ def do_create_party(i: dict, s: dict, sender: str) -> str:
     if missing:
         out.append("Tell me " + " and ".join(missing) + ".")
     out.append(("Then send" if missing else "Now send") + " me your guests, like: *Tola tola@gmail.com, Emeka emeka@yahoo.com*. I'll send the invites and chase anyone who ghosts. \U0001F440")
+    out.append("\nWant a flyer? Say *make a flyer*. \U0001F3A8")
     return "\n".join(out)
 
 
@@ -466,8 +545,10 @@ def do_update_party(i: dict, s: dict) -> str:
         return "What should I change? You can tell me a new date, time, place, budget or guest limit."
     p = db("PATCH", "parties", {"id": f"eq.{p['id']}"}, patch)[0]
     if p.get("is_public"):
+        ev = db("GET", "events", {"party_id": f"eq.{p['id']}", "select": "title"}) or []
+        star = FEATURED if ev and is_featured(ev[0]) else ""
         db("PATCH", "events", {"party_id": f"eq.{p['id']}"},
-           {"title": f"{p['title']} (hosted by {p.get('host_name') or 'a DettyViber'})", "starts_at": p.get("starts_at"),
+           {"title": f"{star}{p['title']} (hosted by {p.get('host_name') or 'a DettyViber'})", "starts_at": p.get("starts_at"),
             "area": p.get("area"), "lat": p.get("lat"), "lng": p.get("lng")}, prefer="return=minimal")
     return "Done! \u2705\n\n" + party_summary(p, guests_of(p["id"]))
 
@@ -511,7 +592,7 @@ def invite_text(p, g) -> str:
             f"\U0001F384 {p['title']}\n\U0001F4C5 {when}\n\U0001F4CD {where}{extra}\n\n"
             f"Tap here to say if you're coming (and what you'll bring): {SITE_URL}/i.html?t={g['token']}\n\n"
             "Or just reply to this email in your own words, like \"I'm coming with my sister, I'll bring chicken\". I got you.\n\n"
-            "See you there,\nPlug \U0001F384")
+            "See you there,\nFemi \U0001F384")
 
 
 def do_send_invites(i: dict, s: dict) -> str:
@@ -558,7 +639,7 @@ def do_make_public(i: dict, s: dict) -> str:
             "title": f"{p['title']} (hosted by {p.get('host_name') or 'a DettyVibes host'})", "kind": "party",
             "area": p.get("area"), "address": f"{p.get('area')} (exact address sent to guests)", "lat": p["lat"], "lng": p["lng"],
             "starts_at": p["starts_at"], "description": p.get("notes"), "party_id": p["id"],
-            "source_url": f"{SITE_URL}/p.html?c={p['code']}"}, prefer="return=minimal")
+            "flyer_url": FLYERS.get(p["code"]), "source_url": f"{SITE_URL}/p.html?c={p['code']}"}, prefer="return=minimal")
     lim = f" up to {p['guest_limit']} people" if p.get("guest_limit") else ""
     return (f"\U0001F31F **{p['title']}** is now public{lim}. People searching near {p.get('area')} will see it, "
             f"and can join here: {SITE_URL}/p.html?c={p['code']}\n\nYour exact address stays private until someone joins.")
@@ -585,10 +666,140 @@ def do_secret_santa(i: dict, s: dict) -> str:
         note = f" They said: {getter['note']}" if getter.get("note") else ""
         send_email(giver["email"], f"Your Secret Santa for {p['title']} \U0001F381",
                    f"Hey {giver['name'].split()[0]}! You're Secret Santa for **{getter['name']}**!{note}\n\n"
-                   f"Budget: {naira(budget)}. Keep it secret until {nice_when(p.get('starts_at'))}. \U0001F92B\n\nPlug \U0001F384")
+                   f"Budget: {naira(budget)}. Keep it secret until {nice_when(p.get('starts_at'))}. \U0001F92B\n\nFemi \U0001F384")
         db("PATCH", "guests", {"id": f"eq.{giver['id']}"}, {"santa_for": getter["id"]}, prefer="return=minimal")
     db("PATCH", "parties", {"id": f"eq.{p['id']}"}, {"santa_budget_ngn": int(budget), "santa_drawn_at": iso(now())}, prefer="return=minimal")
     return f"\U0001F381 Names drawn! All {len(pairs)} people just got a private email with who they're buying for ({naira(budget)} budget). Not even you know who got who. \U0001F92B"
+
+
+# ---------------------------------------------------------------- party flyers (ASI:One image generation)
+
+FLYERS = {}  # party code -> latest flyer URL (also kept in agent storage)
+
+FLYER_STYLE = {
+    "family_lunch": "a warm family Christmas lunch table with jollof rice, chicken and a decorated tree",
+    "office": "a stylish end-of-year office party with confetti and a glowing city skyline",
+    "hangout": "friends hanging out under string lights with drinks, cards and music",
+    "owambe": "a colourful owambe celebration with aso ebi fabrics, gele, a live band and dancing",
+    "secret_santa": "wrapped gifts with ribbons and a Santa hat on a festive table",
+}
+
+
+def asi_key() -> str:
+    return env("ASI1_API_KEY") or env("ASI_ONE_API_KEY")
+
+
+def make_flyer(p: dict) -> str:
+    """Draws a flyer image for the party with ASI:One, stores it in the public 'flyers' bucket and returns its URL."""
+    scene = FLYER_STYLE.get(p.get("theme") or "", FLYER_STYLE["hangout"])
+    prompt = (f"Vibrant festive party poster illustration: {scene}, Detty December in {p.get('area') or 'Lagos'}, Nigeria. "
+              "Joyful Afrobeats energy, dark background with lime green, purple and orange neon accents, confetti, fairy lights, "
+              "modern flat illustration style, plenty of empty space at the top. Absolutely no text, letters, words or numbers.")
+    r = requests.post("https://api.asi1.ai/v1/image/generate", timeout=120,
+                      headers={"Authorization": f"Bearer {asi_key()}", "Content-Type": "application/json"},
+                      json={"prompt": prompt, "size": "1024x1792", "model": "asi1-mini"})
+    if r.status_code >= 400:
+        raise RuntimeError(f"image error {r.status_code}: {r.text[:120]}")
+    images = (r.json() or {}).get("images") or []
+    data_url = images[0].get("url", "") if images else ""
+    if not data_url.startswith("data:image/"):
+        if data_url.startswith("https://"):
+            return data_url  # already hosted
+        raise RuntimeError("no image came back")
+    head, b64 = data_url.split(",", 1)
+    mime = head[5:].split(";")[0] or "image/png"
+    name = f"femi-{p['code'].lower()}-{int(now().timestamp())}.{mime.split('/')[-1]}"
+    key = env("SUPABASE_SERVICE_KEY")
+    up = requests.post(f"{SUPABASE_URL}/storage/v1/object/flyers/{name}", data=base64.b64decode(b64), timeout=60,
+                       headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": mime, "x-upsert": "true"})
+    if up.status_code >= 400:
+        raise RuntimeError(f"upload error {up.status_code}: {up.text[:120]}")
+    return f"{SUPABASE_URL}/storage/v1/object/public/flyers/{name}"
+
+
+def do_make_flyer(ctx: Context, i: dict, s: dict) -> str:
+    p = current_party(i, s)
+    if not p:
+        return "Which party? Start one with *plan a party*, or tell me its code."
+    try:
+        url = make_flyer(p)
+    except Exception as e:
+        ctx.logger.warning(f"flyer failed: {e}")
+        return "Omo, my design brain is tired rn. \U0001F605 Ask me for the flyer again in a minute."
+    ctx.storage.set(f"flyer:{p['code']}", url)
+    FLYERS[p["code"]] = url
+    db("PATCH", "events", {"party_id": f"eq.{p['id']}"}, {"flyer_url": url}, prefer="return=minimal")  # if it's public
+    return (f"\U0001F3A8 Fresh flyer for **{p['title']}**, made just for you:\n\n![{p['title']} flyer]({url})\n\n{url}\n\n"
+            "Share it on WhatsApp and your status. " +
+            ("It's on your public listing too. \u2705" if p.get("is_public") else "Say *make it public* and I'll put it on your public listing."))
+
+
+# ---------------------------------------------------------------- "hire Femi" to feature a party (Agent Payment Protocol)
+# A host pays a small FET fee (Fetch.ai stable testnet for the hackathon) and Femi pins their public party
+# to the top of every search, with a "Featured" tag. Femi checks the payment on the ledger before doing it.
+
+FEATURE_FEE_FET = os.environ.get("FEATURE_FEE_FET", "0.1")
+FET_DENOM = "atestfet"
+
+
+def fee_afet() -> int:
+    return int(float(FEATURE_FEE_FET) * 10**18)
+
+
+def do_feature_party(ctx: Context, i: dict, s: dict, sender: str) -> str:
+    p = current_party(i, s)
+    if not p:
+        return "Which party? Start one with *plan a party*, or tell me its code."
+    if not PAYMENTS:
+        return "Featuring is switched off on my side right now. Your party can still go public: say *make it public*."
+    if sender.startswith("web:"):
+        return ("Featuring is paid with FET through Fetch.ai, so it happens in ASI:One. "
+                f"Open me there and say *feature my party {p['code']}*: https://asi1.ai/ai/{agent.address}")
+    ev = db("GET", "events", {"party_id": f"eq.{p['id']}", "select": "id,title"}) or []
+    if ev and is_featured(ev[0]):
+        return f"**{p['title']}** is already featured. \u2b50 It shows first for everyone searching."
+    if not ev:
+        public = do_make_public(i, s)
+        if not public.startswith("\U0001F31F"):
+            return public
+    s["pay_pending"] = {"code": p["code"], "fee": FEATURE_FEE_FET, "at": iso(now())}
+    return (f"\u2b50 **Feature {p['title']}**\n\nFor {FEATURE_FEE_FET} FET (Fetch.ai test network), I'll pin your party to the top "
+            "of every search, on ASI:One and on dettyvibes.vercel.app, with a Featured tag.\n\n"
+            "I've sent you a payment request. Approve it and I'll check the payment on the ledger and feature you straight away. \U0001F4B8")
+
+
+def feature_party(party_code: str):
+    """Marks the party's public listing as featured. Returns the party, or None."""
+    p = get_party(party_code)
+    if not p:
+        return None
+    for e in db("GET", "events", {"party_id": f"eq.{p['id']}", "select": "id,title"}) or []:
+        if not is_featured(e):
+            db("PATCH", "events", {"id": f"eq.{e['id']}"}, {"title": FEATURED + e["title"]}, prefer="return=minimal")
+    return p
+
+
+def _tx_text(tx) -> str:
+    parts = [str(getattr(tx, "events", "")), str(getattr(tx, "raw_log", ""))]
+    for log in getattr(tx, "logs", None) or []:
+        parts.append(str(getattr(log, "events", log)))
+    return " ".join(parts)
+
+
+def verify_fet_payment(tx_hash: str, recipient: str, amount_afet: int):
+    """True if tx_hash is a successful transfer of at least amount_afet to recipient on the Fetch.ai testnet."""
+    from cosmpy.aerial.client import LedgerClient, NetworkConfig
+    client = LedgerClient(NetworkConfig.fetchai_stable_testnet())
+    tx = client.query_tx(tx_hash)
+    if not tx.is_successful():
+        return False, "the transaction failed on the ledger"
+    text = _tx_text(tx)
+    if recipient not in text:
+        return False, "the payment didn't go to my wallet"
+    paid = [int(n) for n in re.findall(rf"(\d+){FET_DENOM}", text)]
+    if not any(n >= amount_afet for n in paid):
+        return False, "the amount is lower than the fee"
+    return True, ""
 
 
 HELP = ("I'm **Femi**, the DettyVibes AI. Your Detty December plug, no cap. \U0001F384 I can:\n\n"
@@ -597,7 +808,9 @@ HELP = ("I'm **Femi**, the DettyVibes AI. Your Detty December plug, no cap. \U00
         "\U0001F48C Invite guests by email, read their replies and keep the headcount\n"
         "\U0001F35B Balance the potluck, so you don't get five pots of jollof\n"
         "\U0001F381 Run Secret Santa, privately\n"
-        "\U0001F31F Make your party public, so people nearby can join")
+        "\U0001F31F Make your party public, so people nearby can join\n"
+        "\U0001F3A8 Make a flyer for your party: *make a flyer*\n"
+        "\u2b50 Hire me to feature your party at the top of every search, paid in FET: *feature my party*")
 
 
 WANTS_SEND = re.compile(r"\b(send|email|invite)\b.*\b(invite|invites|them|everyone|out)\b|\band invite\b", re.I)
@@ -636,6 +849,10 @@ def handle_text(ctx: Context, sender: str, text: str) -> str:
             out = do_make_public(i, s)
         elif action == "secret_santa":
             out = do_secret_santa(i, s)
+        elif action == "make_flyer":
+            out = do_make_flyer(ctx, i, s)
+        elif action == "feature_party":
+            out = do_feature_party(ctx, i, s, sender)
         elif action == "switch_party":
             p = get_party(i.get("party_code") or "")
             if p and p.get("host_sender") == sender:
@@ -667,6 +884,18 @@ async def on_chat(ctx: Context, sender: str, msg: ChatMessage):
         await ctx.send(sender, reply_msg(HELP))
         return
     await ctx.send(sender, reply_msg(handle_text(ctx, sender, text)))
+    s = load_session(ctx, sender)
+    pend = s.get("pay_pending")
+    if PAYMENTS and pend and not pend.get("sent"):
+        await ctx.send(sender, RequestPayment(
+            accepted_funds=[Funds(amount=pend["fee"], currency="FET", payment_method="fet_direct")],
+            recipient=str(agent.wallet.address()), deadline_seconds=600, reference=pend["code"],
+            description=f"Feature party {pend['code']} on DettyVibes",
+            metadata={"fet_network": "stable-testnet", "mainnet": "false",
+                      "provider_agent_wallet": str(agent.wallet.address())}))
+        pend["sent"] = True
+        ctx.storage.set(f"pay:{sender}", json.dumps(pend))
+        save_session(ctx, sender, s)
 
 
 @chat.on_message(ChatAcknowledgement)
@@ -675,6 +904,86 @@ async def on_ack(ctx: Context, sender: str, msg: ChatAcknowledgement):
 
 
 agent.include(chat, publish_manifest=True)
+
+
+# ---------------------------------------------------------------- payments: the user (buyer) pays Femi (seller)
+
+if PAYMENTS:
+    pay = Protocol(spec=payment_protocol_spec, role="seller")
+
+
+    def _pending_pay(ctx: Context, sender: str):
+        raw = ctx.storage.get(f"pay:{sender}")
+        try:
+            return json.loads(raw) if isinstance(raw, str) else raw
+        except json.JSONDecodeError:
+            return None
+
+
+    @pay.on_message(CommitPayment)
+    async def on_commit(ctx: Context, sender: str, msg: CommitPayment):
+        pend = _pending_pay(ctx, sender)
+        tx = (msg.transaction_id or "").strip()
+        used = ctx.storage.get("used_tx") or []
+        if isinstance(used, str):
+            used = json.loads(used)
+        if not pend:
+            await ctx.send(sender, CancelPayment(transaction_id=tx, reason="I don't have a payment request open for you."))
+            return
+        if not tx or tx in used:
+            await ctx.send(sender, CancelPayment(transaction_id=tx, reason="That transaction was already used."))
+            return
+        try:
+            ok, why = await asyncio.wait_for(
+                asyncio.to_thread(verify_fet_payment, tx, str(agent.wallet.address()), fee_afet()), timeout=40)
+        except Exception as e:
+            ok, why = False, f"I couldn't reach the ledger ({str(e)[:80]})"
+        if not ok:
+            ctx.logger.warning(f"payment {tx} not accepted: {why}")
+            await ctx.send(sender, CancelPayment(transaction_id=tx, reason=why))
+            await ctx.send(sender, reply_msg(f"Hmm, I couldn't confirm that payment: {why}. No wahala, nothing was featured. Try again?"))
+            return
+        used.append(tx)
+        ctx.storage.set("used_tx", json.dumps(used[-500:]))
+        ctx.storage.set(f"pay:{sender}", "")
+        p = feature_party(pend["code"])
+        await ctx.send(sender, CompletePayment(transaction_id=tx))
+        if p:
+            msg_out = (f"Payment confirmed on the ledger. \u2705 **{p['title']}** is now \u2b50 Featured: it shows first for everyone "
+                       f"searching, here and on {SITE_URL}/discover.html. We move! \U0001F389")
+        else:
+            msg_out = "Payment confirmed, but I couldn't find that party anymore. Message me its code and I'll sort it."
+        await ctx.send(sender, reply_msg(msg_out))
+
+
+    @pay.on_message(RejectPayment)
+    async def on_reject(ctx: Context, sender: str, msg: RejectPayment):
+        ctx.storage.set(f"pay:{sender}", "")
+        await ctx.send(sender, reply_msg("No wahala, I didn't charge you. Your party stays public, just not featured. \U0001F44D"))
+
+
+    agent.include(pay, publish_manifest=True)
+
+
+# ---------------------------------------------------------------- "hire Femi": other agents ask for events
+
+events_proto = Protocol(name="DettyVibesEvents", version="1.0.0")
+
+
+@events_proto.on_message(EventSearchRequest, replies=EventSearchResponse)
+async def on_event_search(ctx: Context, sender: str, req: EventSearchRequest):
+    ctx.logger.info(f"event search from {sender[:16]}: area={req.area} kind={req.kind}")
+    try:
+        i = {"kind": req.kind, "date_from": req.date_from, "date_to": req.date_to, "budget_max_ngn": req.budget_max_ngn}
+        rows, here = search_events(i, req.area)
+        events = [event_info(r, here) for r in rows[:max(1, min(req.limit or 5, 10))]]
+        await ctx.send(sender, EventSearchResponse(request_id=req.request_id, area_label=here[2] if here else None, events=events))
+    except Exception as e:
+        ctx.logger.error(f"event search failed: {e}")
+        await ctx.send(sender, EventSearchResponse(request_id=req.request_id, error=str(e)[:200]))
+
+
+agent.include(events_proto, publish_manifest=True)
 
 
 # ---------------------------------------------------------------- guests' email replies
@@ -729,14 +1038,14 @@ def handle_guest_email(ctx: Context, item: dict):
     answer = r.get("answer") or "Got you! Your reply is noted. \U0001F384"
     if patch.get("status") == "coming" and p.get("place"):
         answer += f"\n\nThe address: {p['place']}"
-    answer += f"\n\nChange your answer anytime: {SITE_URL}/i.html?t={g['token']}\n\nPlug \U0001F384"
+    answer += f"\n\nChange your answer anytime: {SITE_URL}/i.html?t={g['token']}\n\nFemi \U0001F384"
     reply_email(item["message_id"], answer)
     if p.get("host_email"):
         news = {"coming": "is coming", "maybe": "might come", "not_coming": "can't make it"}.get(patch.get("status"), "replied")
         labels = {"party_size": "People", "diet": "Food needs", "bringing": "Bringing", "note": "Asked"}
         extra = "".join(f"\n{labels[k]}: {patch[k]}" for k in labels if patch.get(k))
         send_email(p["host_email"], f"{g['name']} {news} \u00b7 {p['title']}",
-                   f"{g['name']} {news}.{extra}\n\nSee everyone: {SITE_URL}/h.html?k={p['host_key']}\n\nPlug")
+                   f"{g['name']} {news}.{extra}\n\nSee everyone: {SITE_URL}/h.html?k={p['host_key']}\n\nFemi")
 
 
 def nudge_quiet_guests(ctx: Context):
