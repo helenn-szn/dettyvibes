@@ -22,6 +22,24 @@ const head = (g) => `<div class="santahead"><div><span class="tag">Secret Santa<
   <p class="muted" style="margin:0">${g.organiser ? 'By ' + esc(g.organiser) + ' · ' : ''}Budget: <b style="color:var(--text)">${money(g.budget_ngn)}</b> · Exchange: <b style="color:var(--text)">${dateTxt(g.exchange_at)}</b></p>
   ${g.note ? `<p style="margin:8px 0 0">${esc(g.note)}</p>` : ''}</div><div class="santaemoji">🎅</div></div>`;
 
+// v2 (from tester feedback): make the next step after the draw obvious
+const daysTo = (d) => { if (!d) return null; const t = new Date(d + 'T12:00:00+01:00') - Date.now(); return Math.ceil(t / 864e5); };
+const countdown = (d) => { const n = daysTo(d); return n === null ? '' : n > 1 ? `${n} days to go` : n === 1 ? 'Tomorrow!' : n === 0 ? 'Today!' : 'Exchange day has passed'; };
+const calLink = (g) => { if (!g.exchange_at) return ''; const d = g.exchange_at.replace(/-/g, ''), e = new Date(new Date(g.exchange_at + 'T12:00:00Z').getTime() + 864e5).toISOString().slice(0, 10).replace(/-/g, '');
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('🎁 Secret Santa: ' + g.name)}&dates=${d}/${e}&details=${encodeURIComponent('Bring your wrapped gift. Budget: ' + money(g.budget_ngn) + '. Your link: ' + location.href)}`; };
+function nextSteps(g, t, bought) {
+  const steps = [
+    ['Read their wishlist', true, t.wishlist ? 'Done. It’s right above.' : 'No wishlist yet. Ask Femi for safe ideas.'],
+    ['Get the gift', bought, `Keep it within ${money(g.budget_ngn)}. Tap “I’ve got the gift” when it’s sorted.`],
+    ['Wrap it and write their name', false, `Put <b>${esc(t.name)}</b> on the tag, not yours. That’s the whole secret.`],
+    ['Bring it on exchange day', false, `${dateTxt(g.exchange_at)}${g.exchange_at ? ' · ' + countdown(g.exchange_at) : ''}${g.exchange_at ? ` · <a href="${calLink(g)}" target="_blank" rel="noopener">Add to calendar ↗</a>` : ''}`],
+  ];
+  const cur = steps.findIndex(([, done]) => !done);
+  return `<div class="panel nextsteps"><b>What to do next</b><ol>${steps.map(([h, done, sub], i) =>
+    `<li class="${done ? 'ns-done' : i === cur ? 'ns-now' : ''}"><span class="dot">${done ? '✓' : i + 1}</span><div><b>${h}</b>${i === cur ? ' <span class="tag hot">Next</span>' : ''}<p class="muted">${sub}</p></div></li>`).join('')}</ol></div>`;
+}
+const remindMsg = (g) => `🎅 Names are drawn for "${g.name}"! Open the Secret Santa link you joined with to see who you're buying for: ${joinLink(g.code)}${g.budget_ngn ? ` · Budget ${money(g.budget_ngn)}` : ''}${g.exchange_at ? ` · Exchange ${dateTxt(g.exchange_at)}` : ''}. Shhh 🤫`;
+
 async function route() {
   const c = param('c'), m = param('m'), a = param('a');
   try {
@@ -87,9 +105,10 @@ async function member(key) {
   ${g.drawn && t ? `<div class="match santa"><div class="mface">${avatarSVG(t.avatar)}</div><div><span class="tag hot">Top secret 🤫</span><h2 style="margin:6px 0">You're buying for ${esc(t.name)}</h2>
     <p style="margin:0">${t.wishlist ? '<b>Their wishlist:</b> ' + esc(t.wishlist) : 'They haven\'t added a wishlist yet. Check back later.'}</p>
     <p class="muted" style="margin:6px 0 0">Budget ${money(g.budget_ngn)} · Give it on ${dateTxt(g.exchange_at)}</p></div></div>
-    ${ideas(g.budget_ngn)}
+    ${nextSteps(g, t, r.bought)}
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><button class="btn ${r.bought ? 'ghost' : 'gold'}" id="bought">${r.bought ? '✓ Gift sorted' : 'I\'ve got the gift'}</button>
-    <a class="btn ghost" data-plug="Gift ideas under ${g.budget_ngn ? '₦' + g.budget_ngn : '₦10,000'} for someone whose wishlist says: ${esc((t.wishlist || 'surprise me').slice(0, 120))}">Ask Femi for ideas ↗</a></div>`
+    <a class="btn ghost" data-plug="Gift ideas under ${g.budget_ngn ? '₦' + g.budget_ngn : '₦10,000'} for someone whose wishlist says: ${esc((t.wishlist || 'surprise me').slice(0, 120))}">Ask Femi for ideas ↗</a></div>
+    ${ideas(g.budget_ngn)}`
     : `<div class="panel"><b>⏳ Waiting for the draw</b><p class="muted" style="margin:6px 0 10px">${g.count} ${g.count === 1 ? 'person has' : 'people have'} joined. When the organiser draws names, you'll see who you're buying for right here. Keep this page, it's your private link.</p>${share(g.code, g.name)}</div>`}
   <form id="f" class="panel"><b>Your wishlist</b><p class="hint" style="margin:2px 0 8px">Your Secret Santa sees this. Edit it anytime.</p>
     <textarea id="w" rows="3" maxlength="500">${esc(r.wishlist || '')}</textarea><p style="margin-top:10px"><button class="btn ghost sm">Save wishlist</button> <span class="hint" id="s"></span></p></form>`;
@@ -104,7 +123,13 @@ async function admin(adminKey) {
   const ms = g.members, done = ms.filter((m) => m.bought).length;
   app.innerHTML = `${head(g)}
   ${param('new') ? '<div class="panel ok"><b>Your Secret Santa is ready! 🎉</b><p style="margin:6px 0 0">Bookmark this page: it\'s your organiser link. Now share the join link with everyone.</p></div>' : ''}
-  ${g.drawn ? `<div class="panel"><b>✅ Names drawn</b><p class="muted" style="margin:6px 0 0">Everyone can see who they're buying for on their own link. ${done} of ${ms.length} have their gift sorted.</p></div>`
+  ${g.drawn ? `<div class="panel nextsteps"><b>✅ Names drawn. Here’s what happens next</b>
+      <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${ms.length}" aria-valuenow="${done}"><span style="width:${ms.length ? Math.round(done / ms.length * 100) : 0}%"></span></div>
+      <p class="muted" style="margin:6px 0 12px">${done} of ${ms.length} have their gift sorted${g.exchange_at ? ' · ' + countdown(g.exchange_at) : ''}.</p>
+      <ol><li class="ns-now"><span class="dot">1</span><div><b>Tell everyone to check their match</b> <span class="tag hot">Next</span><p class="muted">Each person opens the link they joined with to see who they’re buying for.</p>
+        <p style="margin:8px 0 0;display:flex;gap:10px;flex-wrap:wrap"><a class="btn gold sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(remindMsg(g))}">Send reminder on WhatsApp ↗</a>${g.exchange_at ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${calLink(g)}">Add exchange day to calendar ↗</a>` : ''}</p></div></li>
+      <li><span class="dot">2</span><div><b>Watch gifts get sorted</b><p class="muted">The list below shows who has their gift ready, without showing who got whom.</p></div></li>
+      <li><span class="dot">3</span><div><b>Exchange day</b><p class="muted">${dateTxt(g.exchange_at)}. Gifts are tagged with the receiver’s name, so just hand them out.</p></div></li></ol></div>`
     : `<div class="panel"><b>Invite people</b><p class="muted" style="margin:6px 0 10px">Send this link to the group. Everyone joins with their name and wishlist.</p>${share(g.code, g.name)}</div>`}
   <div class="panel"><b>${ms.length} ${ms.length === 1 ? 'person' : 'people'} in</b>
     <div class="members">${ms.map((m) => `<div class="mrow"><span class="face">${avatarSVG(m.avatar)}</span><span style="flex:1">${esc(m.name)}${m.has_wishlist ? '' : ' <span class="muted">· no wishlist yet</span>'}</span>

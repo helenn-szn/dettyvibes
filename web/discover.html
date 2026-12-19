@@ -22,17 +22,55 @@ header('discover', 'Discover');
 $('#chars').innerHTML = [[0,10,2],[110,30,1],[40,60,3]].map(([x,y,i]) => MASCOTS[i].replace('<svg ', `<svg style="left:${x}px;top:${y}px" `)).join('');
 const sel = $('#area');
 Object.keys(AREAS).forEach((a) => sel.insertAdjacentHTML('beforeend', `<option>${a}</option>`));
-let here = savedHere(), events = [], filter = 'all', q = '', GC = {};
-const FILTERS = [['all','All'],['weekend','This weekend'],['concert','Concerts'],['party','Parties'],['festival','Festivals'],['hosted','Hosted by people']];
-function drawChips() { $('#chips').innerHTML = FILTERS.map(([k,l]) => `<button class="chip ${filter===k?'on':''}" data-f="${k}">${l}</button>`).join(''); }
-$('#chips').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; drawChips(); draw(); } });
+let here = savedHere(), events = [], filter = 'all', when2 = 'any', budget = 'any', q = '', GC = {};
+// v2 (from tester feedback): one-tap date and budget filters, each in its own row
+const FILTERS = [['all','All'],['concert','Concerts'],['party','Parties'],['festival','Festivals'],['hosted','Hosted by people']];
+const WHENS = [['any','Any day'],['today','Today'],['tomorrow','Tomorrow'],['weekend','This weekend'],['xmas','Christmas (24–26)'],['nye','New Year’s Eve']];
+const BUDGETS = [['any','Any budget'],['free','Free'],['10000','Under ₦10k'],['25000','Under ₦25k'],['50000','Under ₦50k']];
+const chipRow = (label, list, cur, key) => `<div class="chiprow"><span class="chiplbl">${label}</span>${list.map(([k,l]) => `<button class="chip ${cur===k?'on':''}" data-${key}="${k}" aria-pressed="${cur===k}">${l}</button>`).join('')}</div>`;
+function drawChips() {
+  const any = filter !== 'all' || when2 !== 'any' || budget !== 'any';
+  $('#chips').innerHTML = chipRow('What', FILTERS, filter, 'f') + chipRow('When', WHENS, when2, 'w') + chipRow('Budget', BUDGETS, budget, 'b')
+    + (any ? '<button class="chip clear" data-clear>✕ Clear filters</button>' : '');
+}
+$('#chips').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.f) filter = b.dataset.f; else if (b.dataset.w) when2 = b.dataset.w; else if (b.dataset.b) budget = b.dataset.b;
+  else if ('clear' in b.dataset) { filter = 'all'; when2 = 'any'; budget = 'any'; }
+  try { sessionStorage.setItem('dv.filters', JSON.stringify({ filter, when2, budget })); } catch {}
+  drawChips(); draw();
+});
+try { const f = JSON.parse(sessionStorage.getItem('dv.filters') || 'null'); if (f) ({ filter, when2, budget } = f); } catch {}
 $('#q').addEventListener('input', (e) => { q = e.target.value.toLowerCase().trim(); draw(); });
+// Price: "free" / "₦5,000" / "N10k" / "10,000 - 25,000" -> lowest price in naira; null when not listed
+function priceOf(e) {
+  const t = (e.price_text || '').toLowerCase();
+  if (!t) return e.party_id || e.source === 'host' ? 0 : null; // DettyVibes parties are free to join
+  if (/free|no charge/.test(t)) return 0;
+  const m = t.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(k|m)?/); if (!m) return null;
+  return +m[1] * (m[2] === 'k' ? 1e3 : m[2] === 'm' ? 1e6 : 1);
+}
+function dayKey(d) { const x = lagos(d); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; }
+function onDay(s, offset) { const d = new Date(Date.now() + offset * 864e5); return dayKey(s) === dayKey(d); }
+function inWhen(s) {
+  if (when2 === 'any') return true;
+  if (when2 === 'today') return onDay(s, 0);
+  if (when2 === 'tomorrow') return onDay(s, 1);
+  if (when2 === 'weekend') return weekend(s);
+  const d = lagos(s), md = d.getMonth() * 100 + d.getDate();
+  if (when2 === 'xmas') return md >= 1124 && md <= 1126;
+  if (when2 === 'nye') return md === 1131 || (md === 1 && d.getHours() < 6);
+  return true;
+}
+function inBudget(e) { if (budget === 'any') return true; const p = priceOf(e); return p !== null && (budget === 'free' ? p === 0 : p <= +budget); }
 function lagos(d) { return new Date(new Date(d).toLocaleString('en-US', { timeZone: 'Africa/Lagos' })); }
 function weekend(s) { const d = lagos(s), now = lagos(Date.now()); const sat = new Date(now); sat.setDate(now.getDate() + ((6 - now.getDay() + 7) % 7)); sat.setHours(0,0,0,0); const fri = new Date(sat); fri.setDate(sat.getDate()-1); fri.setHours(17); const mon = new Date(sat); mon.setDate(sat.getDate()+2); return d >= fri && d < mon; }
 function draw() {
   $('#herelbl').textContent = here ? `Distances from ${here.label === 'you' ? 'your location' : here.label}` : '';
   if (here && here.label !== 'you') sel.value = here.label;
-  let rows = events.filter((e) => filter === 'all' || (filter === 'weekend' ? weekend(e.starts_at) : filter === 'hosted' ? (e.source === 'host' || e.party_id) : e.kind === filter));
+  let rows = events.filter((e) => e.starts_at && (filter === 'all' || (filter === 'hosted' ? (e.source === 'host' || e.party_id) : e.kind === filter)) && inWhen(e.starts_at));
+  const unpriced = budget === 'any' ? 0 : rows.filter((e) => priceOf(e) === null).length;
+  rows = rows.filter(inBudget);
   if (q) rows = rows.filter((e) => [e.title, e.address, e.area, e.kind, e.host_name].join(' ').toLowerCase().includes(q));
   rows = rows.map((e) => ({ ...e, t: trip(here && here.ll, e.lat, e.lng) }));
   if (here) rows.sort((a, b) => lagos(a.starts_at).toDateString() === lagos(b.starts_at).toDateString() ? (a.t?.km ?? 999) - (b.t?.km ?? 999) : new Date(a.starts_at) - new Date(b.starts_at));
@@ -41,12 +79,14 @@ function draw() {
   $('#list').innerHTML = rows.length ? rows.map((e) => {
     const tix = safeUrl(e.ticket_url) || safeUrl(e.source_url);
     return `<article class="ev ${colorOf(e)}">${artHTML(e)}
-      <div class="tags">${isFeat(e) ? '<span class="tag" style="background:var(--lime);color:#0b0b0d">\u2b50 Featured</span>' : ''}${e.party_id ? '<span class="tag">Public party</span>' : e.source === 'host' ? '<span class="tag">Hosted</span>' : `<span class="tag">${esc(e.kind || 'event')}</span>`}${e.price_text ? `<span class="tag">${esc(e.price_text)}</span>` : ''}</div>
+      <div class="tags">${isFeat(e) ? '<span class="tag" style="background:var(--lime);color:#0b0b0d">\u2b50 Featured</span>' : ''}${e.party_id ? '<span class="tag">Public party</span>' : e.source === 'host' ? '<span class="tag">Hosted</span>' : `<span class="tag">${esc(e.kind || 'event')}</span>`}${e.price_text ? `<span class="tag">${esc(e.price_text)}</span>` : priceOf(e) === 0 ? '<span class="tag">Free</span>' : ''}</div>
       <h3>${esc(isFeat(e) ? e.title.slice(FEAT.length) : e.title)}</h3><div class="when">${esc(when(e.starts_at))}</div>
       <div class="where">📍 ${esc((e.address || e.area || '').split(',')[0])}${e.t ? ` · <b>${e.t.text}</b>` : ''}</div>
       ${tiles(e.starts_at)}${GC[e.id] ? `<div class="crowd">👥 ${GC[e.id]} going</div>` : ''}
       <div class="row"><div class="acts"><a class="btn lite" href="/e.html?id=${e.id}">Details</a>${tix ? `<a class="btn" href="${esc(tix)}" target="_blank" rel="noopener">${e.party_id ? 'Join' : 'Tickets'} ↗</a>` : ''}${e.lat ? `<a class="btn" href="${directions(e.lat, e.lng)}" target="_blank" rel="noopener">Directions ↗</a>` : ''}</div></div>
-    </article>`; }).join('') : '<div class="panel">No vibes match yet. <a href="/host.html">Host one?</a> Or <a href="#plug" data-plug>ask Femi</a>.</div>';
+    </article>`; }).join('') : `<div class="panel">No vibes match these filters yet. <button class="btn ghost sm" data-clear2>Clear filters</button> <a href="/host.html">Host one?</a> Or <a href="#plug" data-plug>ask Femi</a>.</div>`;
+  $('#herelbl').textContent += (unpriced > 0 ? `${$('#herelbl').textContent ? ' · ' : ''}${unpriced} more ${unpriced === 1 ? 'event doesn’t' : 'events don’t'} list a price, so ${unpriced === 1 ? 'it’s' : 'they’re'} hidden by the budget filter.` : '');
+  const c2 = $('[data-clear2]'); if (c2) c2.onclick = () => { filter = 'all'; when2 = 'any'; budget = 'any'; try { sessionStorage.removeItem('dv.filters'); } catch {} drawChips(); draw(); };
 }
 $('#me').addEventListener('click', async (ev) => { const b = ev.target; b.disabled = true; b.textContent = 'Finding you…'; try { here = await locateMe(); saveHere(here); sel.value = ''; } catch (e) { alert(e.message); } b.disabled = false; b.textContent = '📍 Use my location'; draw(); });
 sel.addEventListener('change', () => { here = sel.value ? { label: sel.value, ll: AREAS[sel.value] } : null; saveHere(here); draw(); });
