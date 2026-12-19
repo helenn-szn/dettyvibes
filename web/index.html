@@ -5,11 +5,13 @@
 <link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/photo.css"><script src="/common.js"></script><script src="/avatar.js"></script>
 <style>
 :root{--ink:#0b0b0d}
-body{overflow-x:hidden}
+html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}body{overscroll-behavior-x:none}
+.tickwrap{overflow:hidden;overflow:clip;padding:14px 0;margin-top:-26px}
 .fab{display:none!important}
 .wrapx{max-width:1160px;margin:0 auto;padding:0 24px}
 /* floating header */
-.nav2{position:fixed;inset:16px 0 auto;z-index:20;pointer-events:none}
+.nav2{position:fixed;inset:0 0 auto;padding:16px 0;z-index:20;pointer-events:none;transition:background .25s,padding .25s,box-shadow .25s}
+.nav2.on{background:rgba(11,11,13,.82);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:10px 0;box-shadow:0 1px 0 #23232a;pointer-events:auto}
 .nav2 .wrapx{display:flex;align-items:center;justify-content:space-between}
 .nav2 .logo{margin:0;pointer-events:auto;filter:drop-shadow(0 2px 10px rgba(0,0,0,.5))}
 .nav2 .r{display:flex;gap:8px;pointer-events:auto}
@@ -32,7 +34,7 @@ body{overflow-x:hidden}
 .stk .f{width:34px;height:34px;flex:none}
 .stk.s1{left:4%;top:120px;transform:rotate(-5deg)}.stk.s2{right:6%;top:210px;background:var(--lime);transform:rotate(4deg);animation-delay:-1.6s}.stk.s3{left:2%;bottom:120px;background:#8f6bff;color:#fff;transform:rotate(-3deg);animation-delay:-3.2s}.stk.s3 small{color:#e6deff}.stk.s4{right:3%;bottom:70px;background:var(--orange);transform:rotate(-4deg);animation-delay:-2.4s}.stk.s4 small{color:#5a3200}
 @keyframes bob{0%,100%{translate:0 0}50%{translate:0 -10px}}
-.tick{background:var(--lime);color:#14190a;transform:rotate(-1.6deg);margin:-26px -20px 0;position:relative;z-index:3;overflow:hidden;border-top:3px solid #0b0b0d;border-bottom:3px solid #0b0b0d}
+.tick{background:var(--lime);color:#14190a;transform:rotate(-1.6deg);margin:0 -20px;position:relative;z-index:3;overflow:hidden;border-top:3px solid #0b0b0d;border-bottom:3px solid #0b0b0d}
 .tick .row{display:flex;gap:34px;width:max-content;padding:16px 0;animation:slide 32s linear infinite;font:800 clamp(22px,3vw,34px) 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em;white-space:nowrap}
 .tick .row span::after{content:'✺';margin-left:34px;color:#8f6bff}
 @keyframes slide{to{transform:translateX(-50%)}}
@@ -96,6 +98,7 @@ body{overflow-x:hidden}
 .foot2 a{color:#8b8b95}
 .rv{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s ease}.rv.in{opacity:1;transform:none}
 @media(max-width:860px){
+  .nav2 .pill.d{display:none}.nav2 .pill{padding:10px 14px}.wrapx{padding:0 18px}
   .nav2 .pill.d{display:none}
   .hero3{padding-top:120px;padding-bottom:40px}
   .showcase{height:600px;border-radius:28px;margin:0 8px}.ph{width:262px;height:540px}.ph iframe{transform:scale(.6205)}
@@ -127,7 +130,7 @@ body{overflow-x:hidden}
     <div class="stk s4">🎅 Names drawn!<small>Office Secret Santa</small></div>
   </div>
 </section>
-<div class="tick" aria-hidden="true"><div class="row" id="tick"></div></div>
+<div class="tickwrap"><div class="tick" aria-hidden="true"><div class="row" id="tick"></div></div></div>
 
 <section class="wrapx chaos">
   <div class="rv"><h2 class="h1x ch">Sound<br>familiar? 😩</h2><p class="cs">December in Lagos is sweet. Planning it in five group chats is not.</p></div>
@@ -195,4 +198,5 @@ const io = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersec
 $$('.rv').forEach((el) => io.observe(el));
 plugSetup();
 </script>
+<script>(function(){const n=document.querySelector('.nav2');if(!n)return;const f=()=>n.classList.toggle('on',scrollY>24);addEventListener('scroll',f,{passive:true});f();})();</script>
 </body></html>
