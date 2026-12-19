@@ -28,6 +28,8 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
 
 **Find the vibe**
 - Browse December events in Lagos (concerts, owambes, beach days, carols) with the distance and rough travel time from your area.
+- Filter by date and budget (Up to ₦10k / ₦25k / ₦50k). Every card shows its price.
+- Tap ♡ to save events, then open **♥ Saved** to see them again. Saves stay on your phone, no login needed.
 - Tap **I'm going** to show your face on the event, and see who else is going.
 
 **Throw it**
@@ -36,7 +38,7 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
 - Hosts can list a public event with a flyer and ticket link.
 
 **Femi's extra powers (Fetch.ai)**
-- **Flyers:** say *make a flyer* and Femi designs one for your party with ASI:One image generation, then puts it on your public listing.
+- **Flyers:** say *make a flyer* and Femi picks a photo from Unsplash that fits the party (or draws one with ASI:One image generation), then sends a designed flyer page: party name, date, area, host and a QR code to join, in 3 looks (Bold, Lime, Minimal), with Download PNG and WhatsApp share.
 - **Hire Femi to feature your party:** say *feature my party*. Femi sends a payment request with the **Agent Payment Protocol** (a small FET fee on the Fetch.ai test network), checks the payment on the ledger, and pins your party to the top of every search with a ⭐ Featured tag.
 - **Other agents can hire Femi too:** Femi publishes a `DettyVibesEvents` protocol (`EventSearchRequest` → `EventSearchResponse`), so any agent on Agentverse can ask it for live Lagos events with distance and travel time.
 
@@ -94,10 +96,11 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
    - `AGENTMAIL_API_KEY`
    - `AGENTMAIL_INBOX`
    - optionally `ASI1_API_KEY`, `SUPABASE_URL`, `SITE_URL`
+   - optionally `MS_PROJECT_ID` and `MS_INGEST_KEY` to count real users (ASI:One and website chat) for Merry Shipmas. Each person is sent only as a one-way hashed ID.
 
    Then start the agent.
    For Vibe Finder, create a second hosted agent and paste in `agent/vibe_finder.py`. If your Femi has a different address, add it as the `FEMI_ADDRESS` secret.
-4. **Tests.** To run the offline tests (they use a fake database and fake email), run `python agent/test_agent.py`, `python agent/test_chat.py` and `python agent/test_new.py`. `python agent/test_two_agents.py` runs Femi and Vibe Finder together and checks they talk to each other.
+4. **Tests.** To run the offline tests (they use a fake database and fake email), run `python agent/test_agent.py`, `python agent/test_chat.py`, `python agent/test_new.py` and `python agent/test_telemetry.py`. `python agent/test_two_agents.py` runs Femi and Vibe Finder together and checks they talk to each other.
 
 ## Credits
 
