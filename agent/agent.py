@@ -689,23 +689,76 @@ def asi_key() -> str:
     return env("ASI1_API_KEY") or env("ASI_ONE_API_KEY")
 
 
+def image_from(j) -> str:
+    """Finds the image in an image API answer, whatever its shape: a data URL, a hosted URL or raw base64."""
+    if not isinstance(j, dict):
+        return ""
+    items = []
+    for k in ("images", "data", "output", "result"):
+        v = j.get(k)
+        if isinstance(v, list):
+            items += v
+        elif isinstance(v, (dict, str)):
+            items.append(v)
+    items.append(j)
+    for it in items:
+        if isinstance(it, str):
+            cands = [it]
+        elif isinstance(it, dict):
+            cands = [it.get(k) for k in ("url", "image_url", "image", "b64_json", "base64", "b64")]
+        else:
+            continue
+        for c in cands:
+            if isinstance(c, dict):
+                c = c.get("url")
+            if not isinstance(c, str) or len(c) < 20:
+                continue
+            if c.startswith("data:image/") or c.startswith("https://"):
+                return c
+            if re.fullmatch(r"[A-Za-z0-9+/=\s]{200,}", c[:400]):
+                return "data:image/png;base64," + c.strip()
+    return ""
+
+
 def make_flyer(p: dict) -> str:
     """Draws a flyer image for the party with ASI:One, stores it in the public 'flyers' bucket and returns its URL."""
     scene = FLYER_STYLE.get(p.get("theme") or "", FLYER_STYLE["hangout"])
     prompt = (f"Vibrant festive party poster illustration: {scene}, Detty December in {p.get('area') or 'Lagos'}, Nigeria. "
               "Joyful Afrobeats energy, dark background with lime green, purple and orange neon accents, confetti, fairy lights, "
               "modern flat illustration style, plenty of empty space at the top. Absolutely no text, letters, words or numbers.")
-    r = requests.post("https://api.asi1.ai/v1/image/generate", timeout=120,
-                      headers={"Authorization": f"Bearer {asi_key()}", "Content-Type": "application/json"},
-                      json={"prompt": prompt, "size": "1024x1792", "model": "asi1-mini"})
-    if r.status_code >= 400:
-        raise RuntimeError(f"image error {r.status_code}: {r.text[:120]}")
-    images = (r.json() or {}).get("images") or []
-    data_url = images[0].get("url", "") if images else ""
-    if not data_url.startswith("data:image/"):
-        if data_url.startswith("https://"):
-            return data_url  # already hosted
-        raise RuntimeError("no image came back")
+    # Try the same AI connection Agentverse gives Femi for chat first; if you add your own ASI:One key as the
+    # ASI_ONE_API_KEY secret, Femi also tries ASI:One directly with it.
+    routes = [((env("ASI1_BASE_URL") or "https://api.asi1.ai/v1").rstrip("/"), env("ASI1_API_KEY"))]
+    if env("ASI_ONE_API_KEY"):
+        routes.insert(0, ("https://api.asi1.ai/v1", env("ASI_ONE_API_KEY")))
+    attempts = [("image/generate", {"prompt": prompt, "size": "1024x1792", "model": "asi1-mini"}),
+                ("images/generations", {"prompt": prompt, "size": "1024x1792", "model": "asi1-mini", "n": 1,
+                                        "response_format": "b64_json"})]
+    data_url, errors = "", []
+    for base, key in routes:
+        if not key or data_url:
+            continue
+        for path, body in attempts:
+            try:
+                r = requests.post(f"{base}/{path}", timeout=120, json=body,
+                                  headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+            except Exception as e:
+                errors.append(f"{path}: {str(e)[:60]}")
+                continue
+            if r.status_code >= 400:
+                errors.append(f"{path}: {r.status_code} {r.text[:80]}")
+                continue
+            try:
+                data_url = image_from(r.json())
+            except ValueError:
+                data_url = ""
+            if data_url:
+                break
+            errors.append(f"{path}: 200 but no image in {r.text[:160]}")
+    if not data_url:
+        raise RuntimeError("image error: " + (" | ".join(errors) or "no AI key available"))
+    if data_url.startswith("https://"):
+        return data_url  # already hosted
     head, b64 = data_url.split(",", 1)
     mime = head[5:].split(";")[0] or "image/png"
     name = f"femi-{p['code'].lower()}-{int(now().timestamp())}.{mime.split('/')[-1]}"

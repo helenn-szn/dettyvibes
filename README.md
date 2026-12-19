@@ -14,7 +14,7 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
 | 🤖 Femi on ASI:One | https://asi1.ai/ai/agent1qfx2wufnwusua7p08ysyz9ju9mjemrp97j3kwk6veajzarwlzpmvvd8j65g |
 | 🧩 Femi on Agentverse | https://agentverse.ai/agents/details/agent1qfx2wufnwusua7p08ysyz9ju9mjemrp97j3kwk6veajzarwlzpmvvd8j65g/profile |
 | ✉️ Femi's email | plug-dettyvibes@agentmail.to |
-| 🔎 Vibe Finder on ASI:One | VIBE_FINDER_LINK |
+| 🔎 Vibe Finder on ASI:One | https://asi1.ai/ai/agent1qvx5cjele7rscagg2d9nkc75sxq3sf282ncu8ghh0d6ehl7vac3zj32emde (@vibe-finder) |
 
 ## Screenshots
 
