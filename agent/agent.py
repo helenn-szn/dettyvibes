@@ -17,6 +17,7 @@ Secrets to add in the Agentverse editor (Agent Secrets):
   AGENTMAIL_INBOX        e.g. plug-dettyvibes@agentmail.to
   SITE_URL               e.g. https://dettyvibes.vercel.app
 """
+from email.utils import getaddresses
 import json
 import math
 import os
@@ -687,10 +688,12 @@ REPLY_PROMPT = """You read a guest's email reply to a party invitation. Reply wi
 
 
 def address_of(raw) -> str:
-    if isinstance(raw, list):
-        raw = raw[0] if raw else ""
-    m = re.search(r"<([^>]+)>", raw or "")
-    return (m.group(1) if m else (raw or "")).strip().lower()
+    """'Tola <tola@mail.com>' (or a list of them) -> 'tola@mail.com'."""
+    values = raw if isinstance(raw, list) else [raw or ""]
+    for _name, addr in getaddresses([str(v) for v in values]):
+        if addr:
+            return addr.strip().lower()
+    return ""
 
 
 def handle_guest_email(ctx: Context, item: dict):
