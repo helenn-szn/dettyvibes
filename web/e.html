@@ -15,7 +15,7 @@ const id = param('id');
   const canFlyer = e.source === 'host' && !!hostKey;
   $('#app').innerHTML = `<a class="muted" href="/" style="text-decoration:none">← All vibes</a>
   <div class="detail" style="margin-top:12px">
-    <div><div class="big ev ${colorOf(e)}">${safeUrl(e.flyer_url) ? `<img src="${esc(e.flyer_url)}" alt="Flyer for ${esc(e.title)}">` : safeUrl(e.photo_url) ? `<img src="${esc(e.photo_url)}" alt="${e.party_id ? 'Party mood photo' : 'Crowd at a concert'}">${e.photo_credit ? `<span class="credit">${creditHTML(e)}</span>` : ''}` : `<div class="char">${MASCOTS[hash(e.id + 'm') % 4]}</div>`}</div>
+    <div><div class="big ev ${colorOf(e)}">${safeUrl(e.flyer_url) ? `<img src="${esc(e.flyer_url)}" alt="Flyer for ${esc(e.title)}">` : safeUrl(e.photo_url) ? `<img src="${esc(e.photo_url)}" alt="${e.party_id ? 'Party mood photo' : 'Crowd at a concert'}">` : `<div class="char">${MASCOTS[hash(e.id + 'm') % 4]}</div>`}</div>
     ${canFlyer ? `<label class="btn ghost sm" style="margin-top:12px;cursor:pointer">${e.flyer_url ? 'Change flyer' : '+ Add flyer'}<input type="file" id="fly" accept="image/jpeg,image/png,image/webp" hidden></label><p class="hint">Only you, the host, can see this. JPG, PNG or WebP under 5 MB.</p><p class="err" id="flyerr"></p>` : ''}</div>
     <div><span class="tag">${esc(e.party_id ? 'Public party' : e.source === 'host' ? 'Hosted by ' + (e.host_name || 'a viber') : e.kind || 'event')}</span>${e.price_text ? `<span class="tag">${esc(e.price_text)}</span>` : ''}
       <h1 style="font-size:clamp(32px,5vw,48px);line-height:1;margin:12px 0">${esc(e.title)}</h1>

@@ -70,7 +70,7 @@ function poster() {
   const ink = style === 'bold' ? '#f5f5f7' : '#0b0b0d';
   const dateChip = style === 'bold' ? 'background:#8f6bff;color:#fff' : style === 'lime' ? 'background:#0b0b0d;color:#c6f432' : 'background:#0b0b0d;color:#f5f1e8';
   const top = "You're invited";
-  const credit = F.credit ? `<div class="cr">Photo: ${esc(F.credit)} / Unsplash</div>` : '';
+  const credit = '';
   return `<div class="poster s-${style}" id="poster">
     ${F.bg ? `<img class="ph" crossorigin="anonymous" src="${esc(F.bg)}" alt="">` : ''}${credit}
     <div class="panel2"><span class="chip top">${top}</span>
@@ -91,7 +91,6 @@ function draw() {
     <button class="btn" id="dl">Download PNG</button>
     <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${F.title} 🎄 ${niceWhen(F.when)}, ${F.area}. ${location.href}`)}">Share on WhatsApp</a></div>
   <div class="fl-stage" id="stage">${poster()}</div>
-  ${F.credit ? `<p class="muted" style="font-size:13px;margin-top:10px">Photo by <a href="${esc(F.creditLink || 'https://unsplash.com/')}?utm_source=dettyvibes&utm_medium=referral" target="_blank" rel="noopener">${esc(F.credit)}</a> on <a href="https://unsplash.com/?utm_source=dettyvibes&utm_medium=referral" target="_blank" rel="noopener">Unsplash</a></p>` : ''}
   <p class="err" id="e"></p>`;
   fit();
   $$('[data-s]').forEach((b) => (b.onclick = () => { style = b.dataset.s; const u = new URL(location); u.searchParams.set('s', style); history.replaceState(null, '', u); draw(); }));
