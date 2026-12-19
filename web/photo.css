@@ -78,3 +78,15 @@ img.av{object-fit:cover;background:var(--raise)}
 .dmform{display:flex;gap:8px;position:sticky;bottom:80px;background:var(--bg);padding:8px 0}
 @media(min-width:861px){.dmform{bottom:0}}
 .match .muted{color:#ece6ff!important}
+
+/* loading placeholders */
+@keyframes shim{0%{background-position:-200% 0}100%{background-position:200% 0}}
+.ev .cover,.ev.skel{background:linear-gradient(100deg,#17171b 30%,#26262d 50%,#17171b 70%);background-size:200% 100%;animation:shim 1.3s linear infinite}
+.ev .cover img{opacity:0;transition:opacity .35s}
+.ev .cover.ok{animation:none;background:#0b0b0d}.ev .cover.ok img{opacity:1}
+.ev .cover.bad{animation:none;background:#1c1c22}
+.ev .cover.bad::after{content:"🎉";position:absolute;inset:0;display:grid;place-items:center;font-size:56px}
+.ev .cover.bad img{display:none}
+.ev .cover.flyer-cover img{object-position:center 62%}
+.ev.skel{min-height:340px;border-radius:24px}
+@media (prefers-reduced-motion:reduce){.ev .cover,.ev.skel{animation:none}}
