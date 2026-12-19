@@ -13,6 +13,14 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
 | 🧩 Plug on Agentverse | https://agentverse.ai/agents/details/agent1qfx2wufnwusua7p08ysyz9ju9mjemrp97j3kwk6veajzarwlzpmvvd8j65g/profile |
 | ✉️ Plug's email | plug-dettyvibes@agentmail.to |
 
+## Screenshots
+
+<p align="center"><img src="docs/screens/landing.jpg" width="820" alt="DettyVibes landing page"></p>
+
+<p align="center"><img src="docs/screens/app-tour.jpg" width="100%" alt="Discover events, event card with travel time, Plug finding events, Plug planning a party, Secret Santa, avatar builder"></p>
+
+<p align="center"><sub>Discover · Event with travel time · Plug finds events · Plug plans a party · Secret Santa · Your avatar</sub></p>
+
 ## What you can do
 
 **Find the vibe**
@@ -38,6 +46,8 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
 - Build a cartoon avatar (Santa hat included 🎅), pick your vibes, and use the same profile on any phone with a private link.
 
 ## How it works
+
+**Plug, the AI agent, is explained step by step in [docs/AGENT.md](docs/AGENT.md).**
 
 ```
  ASI:One / Agentverse chat ──┐
@@ -76,6 +86,5 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
 
 - Avatars: the [DiceBear](https://www.dicebear.com) "Avataaars" style by Pablo Stanley (free for personal and commercial use).
 - Event mood photos: [Unsplash](https://unsplash.com).
-- A few small pieces (the invite and RSVP flow idea and some helper code) were adapted from our earlier project **Gather**. Everything else was built during Merry Shipmas.
 
 Made with 💚 in Lagos.

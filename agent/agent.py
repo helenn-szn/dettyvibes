@@ -650,7 +650,7 @@ def handle_text(ctx: Context, sender: str, text: str) -> str:
     except Exception as e:
         ctx.logger.error(f"action {action} failed: {e}")
         out = f"Omo, something broke on my side ({str(e)[:120]}). Please try again in a moment."
-    s.setdefault("history", []).extend([f"User: {text[:300]}", f"Gus: {out[:300]}"])
+    s.setdefault("history", []).extend([f"User: {text[:300]}", f"Plug: {out[:300]}"])
     save_session(ctx, sender, s)
     return out
 
