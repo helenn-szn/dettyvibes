@@ -4,24 +4,24 @@
 
 **Find the vibe, or throw it.**
 
-DettyVibes helps people in Lagos enjoy Detty December. You can find events near you and see how long it takes to get there. You can also throw your own party. **Plug**, our AI agent on Fetch.ai, sends the invites, collects RSVPs, sorts the potluck and runs Secret Santa.
+DettyVibes helps people in Lagos enjoy Detty December. You can find events near you and see how long it takes to get there. You can also throw your own party. **Femi**, our AI agent on Fetch.ai, sends the invites, collects RSVPs, sorts the potluck and runs Secret Santa.
 
 Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired".**
 
 | | |
 |---|---|
 | 🌐 Website | https://dettyvibes.vercel.app (app: /discover.html) |
-| 🤖 Plug on ASI:One | https://asi1.ai/ai/agent1qfx2wufnwusua7p08ysyz9ju9mjemrp97j3kwk6veajzarwlzpmvvd8j65g |
-| 🧩 Plug on Agentverse | https://agentverse.ai/agents/details/agent1qfx2wufnwusua7p08ysyz9ju9mjemrp97j3kwk6veajzarwlzpmvvd8j65g/profile |
-| ✉️ Plug's email | plug-dettyvibes@agentmail.to |
+| 🤖 Femi on ASI:One | https://asi1.ai/ai/agent1qfx2wufnwusua7p08ysyz9ju9mjemrp97j3kwk6veajzarwlzpmvvd8j65g |
+| 🧩 Femi on Agentverse | https://agentverse.ai/agents/details/agent1qfx2wufnwusua7p08ysyz9ju9mjemrp97j3kwk6veajzarwlzpmvvd8j65g/profile |
+| ✉️ Femi's email | plug-dettyvibes@agentmail.to |
 
 ## Screenshots
 
 <p align="center"><img src="docs/screens/landing.jpg" width="820" alt="DettyVibes landing page"></p>
 
-<p align="center"><img src="docs/screens/app-tour.jpg" width="100%" alt="Discover events, event card with travel time, Plug finding events, Plug planning a party, Secret Santa, avatar builder"></p>
+<p align="center"><img src="docs/screens/app-tour.jpg" width="100%" alt="Discover events, event card with travel time, Femi finding events, Femi planning a party, Secret Santa, avatar builder"></p>
 
-<p align="center"><sub>Discover · Event with travel time · Plug finds events · Plug plans a party · Secret Santa · Your avatar</sub></p>
+<p align="center"><sub>Discover · Event with travel time · Femi finds events · Femi plans a party · Secret Santa · Your avatar</sub></p>
 
 ## What you can do
 
@@ -30,8 +30,8 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
 - Tap **I'm going** to show your face on the event, and see who else is going.
 
 **Throw it**
-- Tell Plug about your party in plain words, like *"Christmas hangout in Yaba on the 27th, 15 people, potluck"*.
-- Plug creates the party, emails each guest a personal invite link, reads email replies ("coming with my sister, I'll bring drinks, no pork"), and keeps the guest list and potluck up to date.
+- Tell Femi about your party in plain words, like *"Christmas hangout in Yaba on the 27th, 15 people, potluck"*.
+- Femi creates the party, emails each guest a personal invite link, reads email replies ("coming with my sister, I'll bring drinks, no pork"), and keeps the guest list and potluck up to date.
 - Hosts can list a public event with a flyer and ticket link.
 
 **Secret Santa**
@@ -49,11 +49,11 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
 
 ## How it works
 
-**Plug, the AI agent, is explained step by step in [docs/AGENT.md](docs/AGENT.md).**
+**Femi, the AI agent, is explained step by step in [docs/AGENT.md](docs/AGENT.md).**
 
 ```
  ASI:One / Agentverse chat ──┐
- Website "Ask Plug" chat ────┼──>  Plug (uAgent on Agentverse, Chat Protocol)
+ Website "Ask Femi" chat ────┼──>  Femi (uAgent on Agentverse, Chat Protocol)
  Email replies (AgentMail) ──┘          │   ASI1 model for understanding
                                         ▼
                                Supabase (Postgres)
@@ -61,10 +61,10 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
  Website (static, Vercel) ──────────────┘  only through safe database functions
 ```
 
-- **`agent/agent.py`** is Plug. It's a uAgents agent hosted on Agentverse.
+- **`agent/agent.py`** is Femi. It's a uAgents agent hosted on Agentverse.
   - Uses the Agent **Chat Protocol**, so it works in ASI:One.
   - Uses the ASI1 model to understand requests.
-  - Every few seconds it checks the website chat queue and Plug's email inbox.
+  - Every few seconds it checks the website chat queue and Femi's email inbox.
 - **`web/`** is the website: plain HTML, CSS and JavaScript, with no build step, deployed on Vercel.
 - **`supabase/migrations/`** holds the full database setup.
   - Row-level security is on for every table.

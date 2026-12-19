@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><title>Join the party · DettyVibes</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0d"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/styles.css"><script src="/common.js"></script></head><body><main class="wrap" style="max-width:760px" id="app"><p class="muted">Loading…</p></main>
+<script>
+header(null, 'Join the party');
+const c = param('c');
+(async () => {
+  let p;
+  try { p = c ? await rpc('get_public_party', { p_code: c }) : null; if (!p) throw new Error('This party is not public, or the link is wrong.'); }
+  catch (e) { $('#app').innerHTML = `<h1 style="font-size:clamp(32px,6vw,48px);line-height:1;margin:8px 0 12px">Hmm.</h1><p class="err">${esc(e.message)}</p>`; return; }
+  const full = p.guest_limit && p.coming >= p.guest_limit;
+  $('#app').innerHTML = `<span class="tag" style="background:var(--red);color:#fff">Public party</span>
+  <h1>${esc(p.title)}</h1><p class="lead">Hosted by ${esc(p.host_name || 'a DettyVibes host')}</p>
+  <div class="panel"><div>📅 <b>${esc(when(p.starts_at))}</b></div><div>📍 ${esc(p.area || '')}, ${esc(p.city || 'Lagos')} <span class="muted">(exact address sent when you join)</span></div>
+  ${p.notes ? `<div class="muted" style="margin-top:6px">${esc(p.notes)}</div>` : ''}
+  <div class="muted" style="margin-top:6px">${p.coming} coming${p.guest_limit ? ' of ' + p.guest_limit + ' places' : ''}</div></div>
+  ${full ? '<p class="err">This party is full. 🎄</p>' : `<form id="f" class="panel"><label for="n">Your name</label><input id="n" name="n" required>
+  <label for="em">Your email</label><input id="em" name="em" type="email" required><div class="hint">Femi sends your invite and the address here.</div>
+  <label for="s">How many people (including you)?</label><input id="s" name="s" type="number" min="1" max="5" value="1">
+  <p style="margin-top:16px"><button class="btn gold">I'm coming 🎉</button></p><p class="err" id="e"></p></form>`}`;
+  const f = $('#f'); if (!f) return;
+  f.addEventListener('submit', async (ev) => {
+    ev.preventDefault(); const b = $('button', f); b.disabled = true;
+    try { const r = await rpc('join_public_party', { p_code: c, p_name: f.n.value, p_email: f.em.value, p_size: Number(f.s.value) || 1 }); location.href = '/i.html?t=' + r.token; }
+    catch (e) { $('#e').textContent = e.message; b.disabled = false; }
+  });
+})();
+</script></body></html>
