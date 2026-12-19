@@ -90,3 +90,8 @@ img.av{object-fit:cover;background:var(--raise)}
 .ev .cover.flyer-cover img{object-position:center 62%}
 .ev.skel{min-height:340px;border-radius:24px}
 @media (prefers-reduced-motion:reduce){.ev .cover,.ev.skel{animation:none}}
+
+/* v3: save heart on event cards */
+.ev .save{position:absolute;top:18px;right:18px;z-index:4;width:42px;height:42px;border-radius:50%;border:0;background:rgba(11,11,13,.72);color:#fff;font-size:21px;line-height:1;display:grid;place-items:center;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:transform .15s}
+.ev .save:hover{transform:scale(1.08)}.ev .save.on{color:#ff4d6d}
+.ev .save:focus-visible{outline:2px solid var(--lime);outline-offset:2px}

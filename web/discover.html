@@ -22,13 +22,17 @@ const sel = $('#area');
 Object.keys(AREAS).forEach((a) => sel.insertAdjacentHTML('beforeend', `<option>${a}</option>`));
 let here = savedHere(), events = [], filter = 'all', when2 = 'any', budget = 'any', q = '', GC = {};
 // v2 (from tester feedback): one-tap date and budget filters, each in its own row
+// v3 (from tester feedback): save events with a heart and see them under "Saved"
+let SAVED = new Set(); try { SAVED = new Set(JSON.parse(localStorage.getItem('dv.saved') || '[]')); } catch {}
+function keepSaved() { try { localStorage.setItem('dv.saved', JSON.stringify([...SAVED])); } catch {} }
 const FILTERS = [['all','All types'],['concert','Concerts'],['party','Parties'],['festival','Festivals'],['hosted','Hosted by people']];
 const WHENS = [['any','Any day'],['today','Today'],['tomorrow','Tomorrow'],['weekend','This weekend'],['xmas','Christmas (24–26)'],['nye','New Year’s Eve']];
-const BUDGETS = [['any','Any budget'],['free','Free only'],['10000','Under ₦10k'],['25000','Under ₦25k'],['50000','Under ₦50k']];
+const BUDGETS = [['any','Any budget'],['free','Free only'],['10000','Up to ₦10k'],['25000','Up to ₦25k'],['50000','Up to ₦50k']];
 const opts = (list, cur) => list.map(([k,l]) => `<option value="${k}"${cur===k?' selected':''}>${l}</option>`).join('');
 function drawChips() {
+  const fl = FILTERS.concat([['saved', `♥ Saved${SAVED.size ? ` (${SAVED.size})` : ''}`]]);
   const any = filter !== 'all' || when2 !== 'any' || budget !== 'any';
-  $('#chips').innerHTML = `<select id="fWhat" aria-label="Type of event">${opts(FILTERS, filter)}</select>`
+  $('#chips').innerHTML = `<select id="fWhat" aria-label="Type of event">${opts(fl, filter)}</select>`
     + `<select id="fWhen" aria-label="When">${opts(WHENS, when2)}</select>`
     + `<select id="fBudget" aria-label="Budget">${opts(BUDGETS, budget)}</select>`
     + (any || sel.value ? '<button class="fclear" data-clear>Clear all</button>' : '');
@@ -69,7 +73,7 @@ function weekend(s) { const d = lagos(s), now = lagos(Date.now()); const sat = n
 function draw() {
   $('#herelbl').textContent = here ? `Distances from ${here.label === 'you' ? 'your location' : here.label}` : '';
   if (here && here.label !== 'you') sel.value = here.label;
-  let rows = events.filter((e) => e.starts_at && (filter === 'all' || (filter === 'hosted' ? (e.source === 'host' || e.party_id) : e.kind === filter)) && inWhen(e.starts_at));
+  let rows = events.filter((e) => e.starts_at && (filter === 'all' || (filter === 'saved' ? SAVED.has(String(e.id)) : filter === 'hosted' ? (e.source === 'host' || e.party_id) : e.kind === filter)) && inWhen(e.starts_at));
   const unpriced = budget === 'any' ? 0 : rows.filter((e) => priceOf(e) === null).length;
   rows = rows.filter(inBudget);
   if (q) rows = rows.filter((e) => [e.title, e.address, e.area, e.kind, e.host_name].join(' ').toLowerCase().includes(q));
@@ -79,19 +83,21 @@ function draw() {
   rows.sort((a, b) => isFeat(b) - isFeat(a)); // paid "Featured" parties (via Femi on ASI:One) go first
   $('#list').removeAttribute('aria-busy'); $('#list').innerHTML = rows.length ? rows.map((e) => {
     const tix = safeUrl(e.ticket_url) || safeUrl(e.source_url);
-    return `<article class="ev ${colorOf(e)}">${artHTML(e)}
+    const sv = SAVED.has(String(e.id));
+    return `<article class="ev ${colorOf(e)}">${artHTML(e)}<button class="save${sv ? ' on' : ''}" data-save="${esc(String(e.id))}" aria-pressed="${sv}" aria-label="${sv ? 'Remove from saved' : 'Save this event'}">${sv ? '♥' : '♡'}</button>
       <div class="tags">${isFeat(e) ? '<span class="tag" style="background:var(--lime);color:#0b0b0d">\u2b50 Featured</span>' : ''}${e.party_id ? '<span class="tag">Public party</span>' : e.source === 'host' ? '<span class="tag">Hosted</span>' : `<span class="tag">${esc(e.kind || 'event')}</span>`}</div>
       <h3>${esc(isFeat(e) ? e.title.slice(FEAT.length) : e.title)}</h3><div class="when">${esc(when(e.starts_at))}</div>
       <div class="where">📍 ${esc((e.address || e.area || '').split(',')[0])}${e.t ? ` · <b>${e.t.text}</b>` : ''}</div>
       <div class="price ${priceOf(e) === null ? 'tba' : ''}">🎟️ ${e.price_text ? esc(e.price_text) : priceOf(e) === 0 ? 'Free to join' : 'Price TBA'}</div>
       ${tiles(e.starts_at)}${GC[e.id] ? `<div class="crowd">👥 ${GC[e.id]} going</div>` : ''}
       <div class="row"><div class="acts"><a class="btn lite" href="/e.html?id=${e.id}">Details</a>${tix ? `<a class="btn" href="${esc(tix)}" target="_blank" rel="noopener">${e.party_id ? 'Join' : 'Tickets'} ↗</a>` : ''}${e.lat ? `<a class="btn" href="${directions(e.lat, e.lng)}" target="_blank" rel="noopener">Directions ↗</a>` : ''}</div></div>
-    </article>`; }).join('') : `<div class="panel">No vibes match these filters yet. <button class="btn ghost sm" data-clear2>Clear filters</button> <a href="/host.html">Host one?</a> Or <a href="#plug" data-plug>ask Femi</a>.</div>`;
+    </article>`; }).join('') : filter === 'saved' && !SAVED.size ? `<div class="panel">Nothing saved yet. Tap ♡ on any event to keep it here for your December plan. <button class="btn ghost sm" data-clear2>See all events</button></div>` : `<div class="panel">No vibes match these filters yet. <button class="btn ghost sm" data-clear2>Clear filters</button> <a href="/host.html">Host one?</a> Or <a href="#plug" data-plug>ask Femi</a>.</div>`;
   $('#herelbl').textContent += (unpriced > 0 ? `${$('#herelbl').textContent ? ' · ' : ''}${unpriced} more ${unpriced === 1 ? 'event doesn’t' : 'events don’t'} list a price, so ${unpriced === 1 ? 'it’s' : 'they’re'} hidden by the budget filter.` : '');
   const c2 = $('[data-clear2]'); if (c2) c2.onclick = () => { filter = 'all'; when2 = 'any'; budget = 'any'; saveF(); drawChips(); draw(); };
 }
 $('#me').addEventListener('click', async (ev) => { const b = ev.target; b.disabled = true; b.textContent = 'Finding you…'; try { here = await locateMe(); saveHere(here); sel.value = ''; } catch (e) { alert(e.message); } b.disabled = false; b.textContent = '📍 Near me'; drawChips(); draw(); });
 sel.addEventListener('change', () => { here = sel.value ? { label: sel.value, ll: AREAS[sel.value] } : null; saveHere(here); drawChips(); draw(); });
+$('#list').addEventListener('click', (ev) => { const b = ev.target.closest('[data-save]'); if (!b) return; ev.preventDefault(); const id = b.dataset.save; SAVED.has(id) ? SAVED.delete(id) : SAVED.add(id); keepSaved(); drawChips(); draw(); });
 drawChips();
 rest('events?select=id,title,kind,area,address,lat,lng,starts_at,price_text,ticket_url,source_url,flyer_url,party_id,source,host_name,photo_url,photo_credit,photo_link&order=starts_at.asc&starts_at=gte.' + new Date(Date.now() - 3 * 3600e3).toISOString())
   .then((r) => { events = r; draw(); rpc('going_counts', { p_ids: r.map((e) => e.id) }).then((g) => { GC = g || {}; draw(); }).catch(() => {}); }).catch((e) => ($('#list').innerHTML = `<p class="err">${esc(e.message)}</p>`));
