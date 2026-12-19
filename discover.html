@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><head><title>DettyVibes · find the vibe, or throw it</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0d"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/styles.css"><script src="/common.js"></script><link rel="stylesheet" href="/photo.css"><script src="/photo.js"></script></head><body>
+<main class="wrap">
+  <section class="hero"><div>
+    <h1>Find the vibe, or throw it.</h1>
+    <p>Every Detty December plan near you, how far it is and how long it'll take. Nothing slaps? Host your own, or let Femi, our AI, plan it with you.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="/host.html">Host an event</a><button class="btn ghost" data-plug>Ask Femi</button></div></div>
+    <div class="chars" id="chars"></div>
+  </section>
+  <div class="bar" id="events">
+    <button class="btn sm red" id="me">📍 Use my location</button>
+    <select id="area" aria-label="Or pick your area" style="max-width:220px"><option value="">…or pick your area</option></select>
+    <div class="search" style="flex:1;max-width:340px"><input id="q" placeholder="Search events, venues, artists" aria-label="Search events"></div>
+  </div>
+  <div class="chips" id="chips"></div>
+  <p class="muted" id="herelbl" style="font-size:13px;margin:-6px 0 12px"></p>
+  <div class="grid" id="list"><p class="muted">Loading the vibes…</p></div>
+  <p class="hint" style="margin-top:16px">Listings come from organisers and public pages; check time and tickets on the organiser's link. Travel times are rough Lagos-traffic guesses. Tap Directions for live ones.</p>
+</main>
+<script>
+document.querySelector('.search').insertAdjacentHTML('afterbegin', ICONS.search);
+header('discover', 'Discover');
+$('#chars').innerHTML = [[0,10,2],[110,30,1],[40,60,3]].map(([x,y,i]) => MASCOTS[i].replace('<svg ', `<svg style="left:${x}px;top:${y}px" `)).join('');
+const sel = $('#area');
+Object.keys(AREAS).forEach((a) => sel.insertAdjacentHTML('beforeend', `<option>${a}</option>`));
+let here = savedHere(), events = [], filter = 'all', q = '', GC = {};
+const FILTERS = [['all','All'],['weekend','This weekend'],['concert','Concerts'],['party','Parties'],['festival','Festivals'],['hosted','Hosted by people']];
+function drawChips() { $('#chips').innerHTML = FILTERS.map(([k,l]) => `<button class="chip ${filter===k?'on':''}" data-f="${k}">${l}</button>`).join(''); }
+$('#chips').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; drawChips(); draw(); } });
+$('#q').addEventListener('input', (e) => { q = e.target.value.toLowerCase().trim(); draw(); });
+function lagos(d) { return new Date(new Date(d).toLocaleString('en-US', { timeZone: 'Africa/Lagos' })); }
+function weekend(s) { const d = lagos(s), now = lagos(Date.now()); const sat = new Date(now); sat.setDate(now.getDate() + ((6 - now.getDay() + 7) % 7)); sat.setHours(0,0,0,0); const fri = new Date(sat); fri.setDate(sat.getDate()-1); fri.setHours(17); const mon = new Date(sat); mon.setDate(sat.getDate()+2); return d >= fri && d < mon; }
+function draw() {
+  $('#herelbl').textContent = here ? `Distances from ${here.label === 'you' ? 'your location' : here.label}` : '';
+  if (here && here.label !== 'you') sel.value = here.label;
+  let rows = events.filter((e) => filter === 'all' || (filter === 'weekend' ? weekend(e.starts_at) : filter === 'hosted' ? (e.source === 'host' || e.party_id) : e.kind === filter));
+  if (q) rows = rows.filter((e) => [e.title, e.address, e.area, e.kind, e.host_name].join(' ').toLowerCase().includes(q));
+  rows = rows.map((e) => ({ ...e, t: trip(here && here.ll, e.lat, e.lng) }));
+  if (here) rows.sort((a, b) => lagos(a.starts_at).toDateString() === lagos(b.starts_at).toDateString() ? (a.t?.km ?? 999) - (b.t?.km ?? 999) : new Date(a.starts_at) - new Date(b.starts_at));
+  const FEAT = '\u2b50 Featured \u00b7 ', isFeat = (e) => (e.title || '').startsWith(FEAT);
+  rows.sort((a, b) => isFeat(b) - isFeat(a)); // paid "Featured" parties (via Femi on ASI:One) go first
+  $('#list').innerHTML = rows.length ? rows.map((e) => {
+    const tix = safeUrl(e.ticket_url) || safeUrl(e.source_url);
+    return `<article class="ev ${colorOf(e)}">${artHTML(e)}
+      <div class="tags">${isFeat(e) ? '<span class="tag" style="background:var(--lime);color:#0b0b0d">\u2b50 Featured</span>' : ''}${e.party_id ? '<span class="tag">Public party</span>' : e.source === 'host' ? '<span class="tag">Hosted</span>' : `<span class="tag">${esc(e.kind || 'event')}</span>`}${e.price_text ? `<span class="tag">${esc(e.price_text)}</span>` : ''}</div>
+      <h3>${esc(isFeat(e) ? e.title.slice(FEAT.length) : e.title)}</h3><div class="when">${esc(when(e.starts_at))}</div>
+      <div class="where">📍 ${esc((e.address || e.area || '').split(',')[0])}${e.t ? ` · <b>${e.t.text}</b>` : ''}</div>
+      ${tiles(e.starts_at)}${GC[e.id] ? `<div class="crowd">👥 ${GC[e.id]} going</div>` : ''}
+      <div class="row"><div class="acts"><a class="btn lite" href="/e.html?id=${e.id}">Details</a>${tix ? `<a class="btn" href="${esc(tix)}" target="_blank" rel="noopener">${e.party_id ? 'Join' : 'Tickets'} ↗</a>` : ''}${e.lat ? `<a class="btn" href="${directions(e.lat, e.lng)}" target="_blank" rel="noopener">Directions ↗</a>` : ''}</div></div>
+    </article>`; }).join('') : '<div class="panel">No vibes match yet. <a href="/host.html">Host one?</a> Or <a href="#plug" data-plug>ask Femi</a>.</div>';
+}
+$('#me').addEventListener('click', async (ev) => { const b = ev.target; b.disabled = true; b.textContent = 'Finding you…'; try { here = await locateMe(); saveHere(here); sel.value = ''; } catch (e) { alert(e.message); } b.disabled = false; b.textContent = '📍 Use my location'; draw(); });
+sel.addEventListener('change', () => { here = sel.value ? { label: sel.value, ll: AREAS[sel.value] } : null; saveHere(here); draw(); });
+drawChips();
+rest('events?select=id,title,kind,area,address,lat,lng,starts_at,price_text,ticket_url,source_url,flyer_url,party_id,source,host_name,photo_url,photo_credit,photo_link&order=starts_at.asc&starts_at=gte.' + new Date(Date.now() - 3 * 3600e3).toISOString())
+  .then((r) => { events = r; draw(); rpc('going_counts', { p_ids: r.map((e) => e.id) }).then((g) => { GC = g || {}; draw(); }).catch(() => {}); }).catch((e) => ($('#list').innerHTML = `<p class="err">${esc(e.message)}</p>`));
+setInterval(draw, 60000);
+</script></body></html>
