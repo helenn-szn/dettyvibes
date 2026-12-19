@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head><title>Event · DettyVibes</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0d"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/styles.css"><script src="/common.js"></script><link rel="stylesheet" href="/photo.css"><script src="/photo.js"></script><script src="/avatar.js"></script></head><body>
+<main class="wrap" id="app"><p class="muted">Loading…</p></main>
+<script>
+header('discover', 'Event');
+const id = param('id');
+(async () => {
+  let e;
+  try { const r = /^[0-9a-f-]{36}$/.test(id || '') ? await rest(`events?id=eq.${id}&select=id,title,kind,area,address,city,lat,lng,starts_at,ends_at,description,source_url,party_id,flyer_url,ticket_url,price_text,host_name,source,photo_url,photo_credit,photo_link`) : []; e = r[0]; if (!e) throw new Error('This event is not on DettyVibes any more.'); }
+  catch (err) { $('#app').innerHTML = `<h1>Hmm 👀</h1><p class="err">${esc(err.message)}</p><a class="btn" href="/">See all events</a>`; return; }
+  document.title = e.title + ' · DettyVibes';
+  const here = savedHere(); const t = trip(here && here.ll, e.lat, e.lng);
+  const tix = safeUrl(e.ticket_url) || safeUrl(e.source_url);
+  const link = location.href;
+  let hostKey = null; try { hostKey = localStorage.getItem('dv.hosted.' + e.id); } catch {}
+  const canFlyer = e.source === 'host' && !!hostKey;
+  $('#app').innerHTML = `<a class="muted" href="/" style="text-decoration:none">← All vibes</a>
+  <div class="detail" style="margin-top:12px">
+    <div><div class="big ev ${colorOf(e)}">${safeUrl(e.flyer_url) ? `<img src="${esc(e.flyer_url)}" alt="Flyer for ${esc(e.title)}">` : safeUrl(e.photo_url) ? `<img src="${esc(e.photo_url)}" alt="Crowd at a concert">` : `<div class="char">${MASCOTS[hash(e.id + 'm') % 4]}</div>`}</div>
+    ${canFlyer ? `<label class="btn ghost sm" style="margin-top:12px;cursor:pointer">${e.flyer_url ? 'Change flyer' : '+ Add flyer'}<input type="file" id="fly" accept="image/jpeg,image/png,image/webp" hidden></label><p class="hint">Only you, the host, can see this. JPG, PNG or WebP under 5 MB.</p><p class="err" id="flyerr"></p>` : ''}</div>
+    <div><span class="tag">${esc(e.party_id ? 'Public party' : e.source === 'host' ? 'Hosted by ' + (e.host_name || 'a viber') : e.kind || 'event')}</span>${e.price_text ? `<span class="tag">${esc(e.price_text)}</span>` : ''}
+      <h1 style="font-size:clamp(32px,5vw,48px);line-height:1;margin:12px 0">${esc(e.title)}</h1>
+      <p style="font-size:18px;font-weight:700;margin:0">${esc(when(e.starts_at))}</p>
+      <p class="muted" style="margin:4px 0 10px">📍 ${esc(e.address || e.area || '')}</p>
+      ${t ? `<p class="dist" style="font-size:15px">🚗 ${t.text} from ${esc(here.label === 'you' ? 'your location' : here.label)}</p>` : `<p><button class="btn sm ghost" id="me">📍 How far is it from me?</button></p>`}
+      ${tiles(e.starts_at)}
+      <div class="goingbox" id="gbox"><span class="muted">Checking who's going…</span></div>
+      ${e.description ? `<div class="panel" style="white-space:pre-wrap">${esc(e.description)}</div>` : ''}
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+        ${tix ? `<a class="btn gold" href="${esc(tix)}" target="_blank" rel="noopener">${e.party_id ? 'Join the party' : e.ticket_url ? 'Get tickets' : 'Details and tickets'} ↗</a>` : ''}
+        ${e.lat ? `<a class="btn ghost" href="${directions(e.lat, e.lng)}" target="_blank" rel="noopener">Directions ↗</a>` : ''}
+        <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(e.title + ' 🎄 ' + link)}">Share on WhatsApp ↗</a>
+      </div>
+      <p class="hint">Tickets are sold on the organiser's own page, not by DettyVibes. Check details there before paying.</p>
+    </div></div>`;
+  const fly = $('#fly'); if (fly) fly.onchange = async () => {
+    const f = fly.files[0]; if (!f) return; $('#flyerr').textContent = 'Uploading…';
+    try { const url = await uploadFlyer(f); await rpc('add_event_flyer', { p_id: e.id, p_flyer_url: url, p_host_key: hostKey }); location.reload(); }
+    catch (x) { $('#flyerr').textContent = x.message; }
+  };
+  loadCrowd(e);
+  const me = $('#me'); if (me) me.onclick = async () => { try { saveHere(await locateMe()); location.reload(); } catch (x) { alert(x.message); } };
+})();
+async function loadCrowd(e) {
+  const mine = myProfile(); let c = { count: 0, people: [] }, going = false;
+  try { c = await rpc('event_crowd', { p_event: e.id }); } catch {}
+  if (mine && mine.key) {
+    try { const p = await rpc('get_my_profile', { p_key: mine.key }); going = !!(p && (p.going || []).some((g) => g.id === e.id));
+      if (p && !going && param('go') === '1') { await rpc('set_going', { p_key: mine.key, p_event: e.id, p_going: true }); history.replaceState(null, '', '/e.html?id=' + e.id); return loadCrowd(e); } } catch {}
+  }
+  const past = new Date(e.starts_at) < Date.now() - 6 * 3600e3;
+  $('#gbox').innerHTML = `${c.count ? crowdHTML(c, 8) : '<div class="muted">Nobody has said they\'re going yet. Be the first! 🙋</div>'}
+    ${past ? '' : `<div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap"><button class="btn going sm ${going ? 'on' : ''}" id="gobtn">${going ? "✓ You're going" : "🙋 I'm going"}</button>
+    <span class="hint" style="margin:0">${going ? 'Tap again if your plans change.' : 'Shows your face here and adds you to the party group chat.'}</span></div>
+    ${going ? `<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><a class="btn gold sm" href="/meet.html?group=${e.id}">💬 Party group chat</a><a class="btn ghost sm" href="/meet.html?e=${e.id}">👥 Who's going · add friends</a></div>` : ''}`}`;
+  const b = $('#gobtn'); if (!b) return;
+  b.onclick = async () => {
+    const m = myProfile();
+    if (!m || !m.key) { location.href = '/me.html?next=' + encodeURIComponent('/e.html?id=' + e.id + '&go=1'); return; }
+    b.disabled = true;
+    try { await rpc('set_going', { p_key: m.key, p_event: e.id, p_going: !going }); loadCrowd(e); } catch (x) { alert(x.message); b.disabled = false; }
+  };
+}
+</script></body></html>
