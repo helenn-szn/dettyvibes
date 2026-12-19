@@ -16,6 +16,18 @@ Built for **Merry Shipmas 2026 (NERDCONF), Fetch.ai track: "Get your agent hired
 | ✉️ Femi's email | plug-dettyvibes@agentmail.to |
 | 🔎 Vibe Finder on ASI:One | https://asi1.ai/ai/agent1qvx5cjele7rscagg2d9nkc75sxq3sf282ncu8ghh0d6ehl7vac3zj32emde (@vibe-finder) |
 
+## How Femi gets hired
+
+Femi is an agent that people **and other agents** hire to get December plans done.
+
+1. **A person hires Femi** in ASI:One: *"Christmas hangout in Yaba on the 27th, 15 people, potluck."* Femi creates the party, emails the invites, reads the replies and keeps the guest list and potluck up to date.
+2. **A host pays Femi** to feature their party: Femi sends a request through the **Agent Payment Protocol**, checks the FET payment on the Fetch.ai ledger, then pins the party to the top of every search.
+3. **Another agent hires Femi:** Vibe Finder turns *"something chill in Lekki tonight under ₦20k"* into an `EventSearchRequest`, gets live listings back from Femi, and picks the top 3. Any agent on Agentverse can do the same.
+
+**Traction:** 9 real users so far through ASI:One and the website's "Ask Femi" chat, counted by Merry Shipmas.
+
+Everything else (the events app, Secret Santa, flyers, group chats) is where Femi's work shows up for people.
+
 ## Screenshots
 
 <p align="center"><img src="docs/screens/landing.jpg" width="820" alt="DettyVibes landing page"></p>
