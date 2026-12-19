@@ -7,7 +7,7 @@
     <div class="chars" id="chars"></div>
   </section>
   <div class="finder" id="events">
-    <div class="search"><input id="q" placeholder="Search events, venues, artists" aria-label="Search events"><button class="nearme" id="me">📍 Near me</button></div>
+    <div class="search"><input id="q" placeholder="Search events, venues, artists" aria-label="Search events"><button class="qclear" id="qclear" aria-label="Clear search" hidden>✕</button><button class="nearme" id="me">📍 Near me</button></div>
     <div class="filters"><select id="area" aria-label="Area"><option value="">All areas</option></select><div id="chips" class="fset"></div></div>
   </div>
   <p class="muted" id="herelbl" style="font-size:13px;margin:-6px 0 12px"></p>
@@ -40,7 +40,9 @@ function drawChips() {
 }
 function saveF() { try { sessionStorage.setItem('dv.filters', JSON.stringify({ filter, when2, budget })); } catch {} }
 try { const f = JSON.parse(sessionStorage.getItem('dv.filters') || 'null'); if (f) ({ filter, when2, budget } = f); } catch {}
-$('#q').addEventListener('input', (e) => { q = e.target.value.toLowerCase().trim(); draw(); });
+$('#q').addEventListener('input', (e) => { q = e.target.value.toLowerCase().trim(); $('#qclear').hidden = !e.target.value; draw(); });
+$('#q').addEventListener('keydown', (e) => { if (e.key === 'Escape' && e.target.value) { e.target.value = ''; q = ''; $('#qclear').hidden = true; draw(); } });
+$('#qclear').addEventListener('click', () => { const i = $('#q'); i.value = ''; q = ''; $('#qclear').hidden = true; i.focus(); draw(); });
 // Price: "free" / "₦5,000" / "N10k" / "10,000 - 25,000" -> lowest price in naira; null when not listed
 function priceOf(e) {
   const t = (e.price_text || '').toLowerCase();
@@ -78,9 +80,10 @@ function draw() {
   $('#list').innerHTML = rows.length ? rows.map((e) => {
     const tix = safeUrl(e.ticket_url) || safeUrl(e.source_url);
     return `<article class="ev ${colorOf(e)}">${artHTML(e)}
-      <div class="tags">${isFeat(e) ? '<span class="tag" style="background:var(--lime);color:#0b0b0d">\u2b50 Featured</span>' : ''}${e.party_id ? '<span class="tag">Public party</span>' : e.source === 'host' ? '<span class="tag">Hosted</span>' : `<span class="tag">${esc(e.kind || 'event')}</span>`}${e.price_text ? `<span class="tag">${esc(e.price_text)}</span>` : priceOf(e) === 0 ? '<span class="tag">Free</span>' : ''}</div>
+      <div class="tags">${isFeat(e) ? '<span class="tag" style="background:var(--lime);color:#0b0b0d">\u2b50 Featured</span>' : ''}${e.party_id ? '<span class="tag">Public party</span>' : e.source === 'host' ? '<span class="tag">Hosted</span>' : `<span class="tag">${esc(e.kind || 'event')}</span>`}</div>
       <h3>${esc(isFeat(e) ? e.title.slice(FEAT.length) : e.title)}</h3><div class="when">${esc(when(e.starts_at))}</div>
       <div class="where">📍 ${esc((e.address || e.area || '').split(',')[0])}${e.t ? ` · <b>${e.t.text}</b>` : ''}</div>
+      <div class="price ${priceOf(e) === null ? 'tba' : ''}">🎟️ ${e.price_text ? esc(e.price_text) : priceOf(e) === 0 ? 'Free to join' : 'Price TBA'}</div>
       ${tiles(e.starts_at)}${GC[e.id] ? `<div class="crowd">👥 ${GC[e.id]} going</div>` : ''}
       <div class="row"><div class="acts"><a class="btn lite" href="/e.html?id=${e.id}">Details</a>${tix ? `<a class="btn" href="${esc(tix)}" target="_blank" rel="noopener">${e.party_id ? 'Join' : 'Tickets'} ↗</a>` : ''}${e.lat ? `<a class="btn" href="${directions(e.lat, e.lng)}" target="_blank" rel="noopener">Directions ↗</a>` : ''}</div></div>
     </article>`; }).join('') : `<div class="panel">No vibes match these filters yet. <button class="btn ghost sm" data-clear2>Clear filters</button> <a href="/host.html">Host one?</a> Or <a href="#plug" data-plug>ask Femi</a>.</div>`;
