@@ -36,11 +36,13 @@ function draw() {
   if (q) rows = rows.filter((e) => [e.title, e.address, e.area, e.kind, e.host_name].join(' ').toLowerCase().includes(q));
   rows = rows.map((e) => ({ ...e, t: trip(here && here.ll, e.lat, e.lng) }));
   if (here) rows.sort((a, b) => lagos(a.starts_at).toDateString() === lagos(b.starts_at).toDateString() ? (a.t?.km ?? 999) - (b.t?.km ?? 999) : new Date(a.starts_at) - new Date(b.starts_at));
+  const FEAT = '\u2b50 Featured \u00b7 ', isFeat = (e) => (e.title || '').startsWith(FEAT);
+  rows.sort((a, b) => isFeat(b) - isFeat(a)); // paid "Featured" parties (via Femi on ASI:One) go first
   $('#list').innerHTML = rows.length ? rows.map((e) => {
     const tix = safeUrl(e.ticket_url) || safeUrl(e.source_url);
     return `<article class="ev ${colorOf(e)}">${artHTML(e)}
-      <div class="tags">${e.party_id ? '<span class="tag">Public party</span>' : e.source === 'host' ? '<span class="tag">Hosted</span>' : `<span class="tag">${esc(e.kind || 'event')}</span>`}${e.price_text ? `<span class="tag">${esc(e.price_text)}</span>` : ''}</div>
-      <h3>${esc(e.title)}</h3><div class="when">${esc(when(e.starts_at))}</div>
+      <div class="tags">${isFeat(e) ? '<span class="tag" style="background:var(--lime);color:#0b0b0d">\u2b50 Featured</span>' : ''}${e.party_id ? '<span class="tag">Public party</span>' : e.source === 'host' ? '<span class="tag">Hosted</span>' : `<span class="tag">${esc(e.kind || 'event')}</span>`}${e.price_text ? `<span class="tag">${esc(e.price_text)}</span>` : ''}</div>
+      <h3>${esc(isFeat(e) ? e.title.slice(FEAT.length) : e.title)}</h3><div class="when">${esc(when(e.starts_at))}</div>
       <div class="where">📍 ${esc((e.address || e.area || '').split(',')[0])}${e.t ? ` · <b>${e.t.text}</b>` : ''}</div>
       ${tiles(e.starts_at)}${GC[e.id] ? `<div class="crowd">👥 ${GC[e.id]} going</div>` : ''}
       <div class="row"><div class="acts"><a class="btn lite" href="/e.html?id=${e.id}">Details</a>${tix ? `<a class="btn" href="${esc(tix)}" target="_blank" rel="noopener">${e.party_id ? 'Join' : 'Tickets'} ↗</a>` : ''}${e.lat ? `<a class="btn" href="${directions(e.lat, e.lng)}" target="_blank" rel="noopener">Directions ↗</a>` : ''}</div></div>
