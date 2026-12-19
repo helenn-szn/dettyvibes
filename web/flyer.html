@@ -1,0 +1,112 @@
+<!doctype html><html lang="en"><head><title>Party flyer · DettyVibes</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0d"><meta name="robots" content="noindex"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/styles.css"><script src="/common.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+<style>
+.fl-wrap{max-width:760px}
+.fl-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 18px}
+.fl-tools .seg{display:flex;gap:6px;background:var(--card);padding:5px;border-radius:999px;border:1px solid var(--line)}
+.fl-tools .seg button{border:0;background:transparent;color:var(--muted);font:600 14px Inter,sans-serif;padding:8px 14px;border-radius:999px;cursor:pointer}
+.fl-tools .seg button[aria-pressed=true]{background:var(--lime);color:#0b0b0d}
+.fl-stage{width:100%;aspect-ratio:4/5;position:relative;overflow:hidden;border-radius:18px;background:#16161a}
+.fl-stage>.poster{position:absolute;left:0;top:0;transform-origin:0 0}
+/* the poster itself: 1080 x 1350, flat colours only */
+.poster{width:1080px;height:1350px;position:relative;overflow:hidden;font-family:Inter,sans-serif;color:#f5f5f7;background:#0b0b0d}
+.poster .ph{position:absolute;object-fit:cover;display:block}
+.poster .ttl{font-family:'Bricolage Grotesque',Inter,sans-serif;font-weight:800;letter-spacing:-.035em;line-height:.95;margin:0}
+.poster .chip{display:inline-block;font-weight:800;font-size:30px;letter-spacing:.06em;text-transform:uppercase;padding:12px 24px;border-radius:999px}
+.poster .meta{font-size:34px;font-weight:600;line-height:1.35;color:inherit;margin:0;white-space:nowrap}
+.poster .chip,.poster .cr,.poster .qrl,.poster .logo2{white-space:nowrap}
+.poster .qr{background:#fff;padding:14px;border-radius:22px;width:200px;height:200px;box-sizing:content-box}
+.poster .qr svg{width:200px;height:200px;display:block}
+.poster .qrl{font-size:22px;font-weight:700;text-align:center;margin-top:10px;letter-spacing:.04em;text-transform:uppercase}
+.poster .logo2{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:44px;letter-spacing:-.04em;display:flex;align-items:center;gap:6px}
+.poster .logo2 span{background:#c6f432;color:#0b0b0d;border-radius:12px;padding:0 12px 4px}
+.poster .cr{position:absolute;font-size:18px;font-weight:500;padding:6px 12px;border-radius:8px;background:rgba(11,11,13,.72);color:#f5f5f7}
+/* style 1: bold — photo on top, solid dark panel below */
+.s-bold .ph{left:0;top:0;width:1080px;height:760px}
+.s-bold .panel2{position:absolute;left:0;top:700px;width:1080px;height:650px;background:#0b0b0d;border-top-left-radius:60px;border-top-right-radius:60px;padding:56px 70px 56px;box-sizing:border-box}
+.s-bold .chip.top{position:absolute;left:70px;top:-34px;background:#c6f432;color:#0b0b0d}
+.s-bold .cr{right:24px;top:24px}
+/* style 2: lime — framed photo on lime */
+.s-lime{background:#c6f432;color:#0b0b0d}
+.s-lime .ph{left:60px;top:60px;width:960px;height:640px;border-radius:44px;border:8px solid #0b0b0d;box-sizing:border-box}
+.s-lime .panel2{position:absolute;left:0;top:730px;width:1080px;height:620px;padding:30px 70px 56px;box-sizing:border-box}
+.s-lime .chip.top{position:absolute;right:90px;top:-60px;background:#8f6bff;color:#fff;transform:rotate(4deg);border:5px solid #0b0b0d}
+.s-lime .cr{left:86px;top:630px}
+.s-lime .logo2 span{background:#0b0b0d;color:#c6f432}
+/* style 3: minimal — light, photo as a circle */
+.s-min{background:#f5f1e8;color:#0b0b0d}
+.s-min .ph{left:540px;top:110px;width:620px;height:620px;border-radius:50%;transform:translateX(-50%);border:10px solid #0b0b0d;box-sizing:border-box}
+.s-min .panel2{position:absolute;left:0;top:770px;width:1080px;height:580px;padding:0 70px 50px;align-items:center;box-sizing:border-box;text-align:center}
+.s-min .chip.top{position:absolute;left:50%;transform:translateX(-50%);top:-60px;background:#ff4d5e;color:#fff;white-space:nowrap}
+.s-min .cr{right:24px;top:24px;background:transparent;color:#55505a}
+.s-min .logo2 span{background:#0b0b0d;color:#c6f432}
+.poster .panel2{display:flex;flex-direction:column}
+.poster .panel2>div:not(.row2),.poster .panel2>h1{flex:none}
+.poster .row2{display:flex;justify-content:space-between;align-items:flex-end;gap:30px;margin-top:auto;padding-top:24px}
+.s-min .row2{justify-content:center;gap:60px}
+</style></head><body>
+<main class="wrap fl-wrap" id="app"><p class="muted">Loading your flyer…</p></main>
+<script>
+header(null, 'Party flyer');
+const P = new URLSearchParams(location.search);
+const OK_IMG = /^https:\/\/(images\.unsplash\.com|zvqgpdqgurnnrbllwouz\.supabase\.co\/storage\/v1\/object\/public\/flyers)\//;
+const F = {
+  title: (P.get('t') || 'Detty December party').slice(0, 80), when: P.get('d') || '', area: (P.get('a') || 'Lagos').slice(0, 60),
+  host: (P.get('h') || '').slice(0, 40), bg: OK_IMG.test(P.get('bg') || '') ? P.get('bg') : '', credit: (P.get('cr') || '').slice(0, 60),
+  creditLink: (P.get('cl') || '').startsWith('https://unsplash.com/') ? P.get('cl') : '', join: safeUrl(P.get('j') || '') || location.origin + '/discover.html',
+};
+let style = ['bold', 'lime', 'min'].includes(P.get('s')) ? P.get('s') : 'bold';
+function niceWhen(s) {
+  const d = new Date(s); if (isNaN(d)) return 'Date to be confirmed';
+  const o = { timeZone: 'Africa/Lagos' };
+  const day = d.toLocaleDateString('en-GB', { ...o, weekday: 'short', day: 'numeric', month: 'short' });
+  const t = d.toLocaleTimeString('en-US', { ...o, hour: 'numeric', minute: '2-digit' }).replace(':00', '').replace(' ', '').toLowerCase();
+  return `${day} · ${t}`;
+}
+function titleSize(t) { const n = t.length; return n <= 16 ? 120 : n <= 24 ? 100 : n <= 34 ? 84 : n <= 50 ? 70 : 58; }
+function qrSVG(url) { try { const q = qrcode(0, 'M'); q.addData(url); q.make(); return q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); } catch { return ''; } }
+function poster() {
+  const ink = style === 'bold' ? '#f5f5f7' : '#0b0b0d';
+  const dateChip = style === 'bold' ? 'background:#8f6bff;color:#fff' : style === 'lime' ? 'background:#0b0b0d;color:#c6f432' : 'background:#0b0b0d;color:#f5f1e8';
+  const top = "You're invited";
+  const credit = F.credit ? `<div class="cr">Photo: ${esc(F.credit)} / Unsplash</div>` : '';
+  return `<div class="poster s-${style}" id="poster">
+    ${F.bg ? `<img class="ph" crossorigin="anonymous" src="${esc(F.bg)}" alt="">` : ''}${credit}
+    <div class="panel2"><span class="chip top">${top}</span>
+      <h1 class="ttl" style="font-size:${titleSize(F.title)}px;color:${ink};margin-top:${style === 'lime' ? 46 : style === 'min' ? 40 : 18}px">${esc(F.title)}</h1>
+      <div style="margin-top:28px"><span class="chip" style="${dateChip};font-size:34px">${esc(niceWhen(F.when))}</span></div>
+      <div class="row2"><div style="color:${ink};${style === 'min' ? 'text-align:left' : ''}">
+        <div class="meta">📍 ${esc(F.area)}</div>${F.host ? `<div class="meta" style="opacity:.75">Hosted by ${esc(F.host)}</div>` : ''}
+        <div class="logo2" style="margin-top:26px;color:${ink}">detty<span>vibes</span></div></div>
+        <div><div class="qr">${qrSVG(F.join)}</div><div class="qrl" style="color:${ink}">Scan to join</div></div></div>
+    </div></div>`;
+}
+function fit() { const st = $('#stage'), p = $('#poster'); if (st && p) p.style.transform = `scale(${st.clientWidth / 1080})`; }
+function draw() {
+  $('#app').innerHTML = `<span class="tag" style="background:var(--lime);color:#0b0b0d">Made by Femi 🎨</span>
+  <h1 style="margin:10px 0 4px">${esc(F.title)}</h1><p class="muted">Pick a look, then download it or share it on WhatsApp.</p>
+  <div class="fl-tools"><div class="seg" role="group" aria-label="Flyer style">
+    ${[['bold', 'Bold'], ['lime', 'Lime'], ['min', 'Minimal']].map(([k, n]) => `<button data-s="${k}" aria-pressed="${k === style}">${n}</button>`).join('')}</div>
+    <button class="btn" id="dl">Download PNG</button>
+    <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${F.title} 🎄 ${niceWhen(F.when)}, ${F.area}. ${location.href}`)}">Share on WhatsApp</a></div>
+  <div class="fl-stage" id="stage">${poster()}</div>
+  ${F.credit ? `<p class="muted" style="font-size:13px;margin-top:10px">Photo by <a href="${esc(F.creditLink || 'https://unsplash.com/')}?utm_source=dettyvibes&utm_medium=referral" target="_blank" rel="noopener">${esc(F.credit)}</a> on <a href="https://unsplash.com/?utm_source=dettyvibes&utm_medium=referral" target="_blank" rel="noopener">Unsplash</a></p>` : ''}
+  <p class="err" id="e"></p>`;
+  fit();
+  $$('[data-s]').forEach((b) => (b.onclick = () => { style = b.dataset.s; const u = new URL(location); u.searchParams.set('s', style); history.replaceState(null, '', u); draw(); }));
+  $('#dl').onclick = download;
+}
+async function download() {
+  const b = $('#dl'), p = $('#poster'); b.disabled = true; b.textContent = 'Making your PNG…'; $('#e').textContent = '';
+  const old = p.style.transform; p.style.transform = 'none';
+  try {
+    if (document.fonts) await document.fonts.ready;
+    const url = await htmlToImage.toPng(p, { width: 1080, height: 1350, pixelRatio: 1, cacheBust: true });
+    const a = document.createElement('a'); a.href = url; a.download = (F.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'flyer') + '.png'; a.click();
+  } catch (e) { $('#e').textContent = "Couldn't make the PNG on this browser. Take a screenshot of the flyer instead."; }
+  p.style.transform = old; b.disabled = false; b.textContent = 'Download PNG';
+}
+addEventListener('resize', fit);
+draw();
+</script></body></html>
