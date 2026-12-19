@@ -19,10 +19,10 @@ async function load() {
   <div class="stat"><b>${count('invited') + count('added')}</b><span>No reply yet</span></div><div class="stat"><b>${count('not_coming')}</b><span>Can't come</span></div></div>
   <h2>Guests</h2>
   <div class="panel" style="overflow-x:auto">${g.length ? `<table><tr><th>Name</th><th>Answer</th><th>Bringing</th><th>Food needs / note</th></tr>
-  ${g.map((x) => `<tr><td>${esc(x.name)}${x.source === 'public' ? ' <span class="tag" style="background:var(--red);color:#fff">joined</span>' : ''}</td><td class="st-${x.status}">${LABEL[x.status] || x.status}${x.status==='coming' && x.party_size > 1 ? ' (' + x.party_size + ')' : ''}</td><td>${esc(x.bringing || '')}</td><td>${esc([x.diet, x.note].filter(Boolean).join(' · '))}</td></tr>`).join('')}</table>` : '<p class="muted">No guests yet. Send Plug their names and emails in ASI:One.</p>'}</div>
+  ${g.map((x) => `<tr><td>${esc(x.name)}${x.source === 'public' ? ' <span class="tag" style="background:var(--red);color:#fff">joined</span>' : ''}</td><td class="st-${x.status}">${LABEL[x.status] || x.status}${x.status==='coming' && x.party_size > 1 ? ' (' + x.party_size + ')' : ''}</td><td>${esc(x.bringing || '')}</td><td>${esc([x.diet, x.note].filter(Boolean).join(' · '))}</td></tr>`).join('')}</table>` : '<p class="muted">No guests yet. Send Femi their names and emails in ASI:One.</p>'}</div>
   ${p.santa_drawn_at ? '<div class="panel ok">🎁 Secret Santa names were drawn and emailed privately.</div>' : ''}
   ${checklist ? `<h2>Checklist</h2><div class="panel"><ul>${checklist}</ul></div>` : ''}
-  <p class="hint">This page updates by itself. To change anything, just tell Plug in ASI:One.</p>`;
+  <p class="hint">This page updates by itself. To change anything, just tell Femi in ASI:One.</p>`;
 }
 load(); setInterval(load, 30000);
 </script></body></html>

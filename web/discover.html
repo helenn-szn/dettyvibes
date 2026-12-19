@@ -2,8 +2,8 @@
 <main class="wrap">
   <section class="hero"><div>
     <h1>Find the vibe, or throw it.</h1>
-    <p>Every Detty December plan near you, how far it is and how long it'll take. Nothing slaps? Host your own, or let Plug, our AI, plan it with you.</p>
-    <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="/host.html">Host an event</a><button class="btn ghost" data-plug>Ask Plug</button></div></div>
+    <p>Every Detty December plan near you, how far it is and how long it'll take. Nothing slaps? Host your own, or let Femi, our AI, plan it with you.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="/host.html">Host an event</a><button class="btn ghost" data-plug>Ask Femi</button></div></div>
     <div class="chars" id="chars"></div>
   </section>
   <div class="bar" id="events">
@@ -44,7 +44,7 @@ function draw() {
       <div class="where">📍 ${esc((e.address || e.area || '').split(',')[0])}${e.t ? ` · <b>${e.t.text}</b>` : ''}</div>
       ${tiles(e.starts_at)}${GC[e.id] ? `<div class="crowd">👥 ${GC[e.id]} going</div>` : ''}
       <div class="row"><div class="acts"><a class="btn lite" href="/e.html?id=${e.id}">Details</a>${tix ? `<a class="btn" href="${esc(tix)}" target="_blank" rel="noopener">${e.party_id ? 'Join' : 'Tickets'} ↗</a>` : ''}${e.lat ? `<a class="btn" href="${directions(e.lat, e.lng)}" target="_blank" rel="noopener">Directions ↗</a>` : ''}</div></div>
-    </article>`; }).join('') : '<div class="panel">No vibes match yet. <a href="/host.html">Host one?</a> Or <a href="#plug" data-plug>ask Plug</a>.</div>';
+    </article>`; }).join('') : '<div class="panel">No vibes match yet. <a href="/host.html">Host one?</a> Or <a href="#plug" data-plug>ask Femi</a>.</div>';
 }
 $('#me').addEventListener('click', async (ev) => { const b = ev.target; b.disabled = true; b.textContent = 'Finding you…'; try { here = await locateMe(); saveHere(here); sel.value = ''; } catch (e) { alert(e.message); } b.disabled = false; b.textContent = '📍 Use my location'; draw(); });
 sel.addEventListener('change', () => { here = sel.value ? { label: sel.value, ll: AREAS[sel.value] } : null; saveHere(here); draw(); });

@@ -43,7 +43,7 @@ function start() {
     <div class="two"><div><label for="d">Gift exchange day</label><input id="d" type="date" min="2026-12-01"></div><div><label for="x">Note <span class="muted">(optional)</span></label><input id="x" maxlength="300" placeholder="Wrap it nicely, no gift cards"></div></div>
     <p style="margin-top:18px"><button class="btn gold">Create my Secret Santa</button></p><p class="err" id="e"></p>
   </form>
-  <div class="panel"><b>Prefer email?</b><p class="muted" style="margin:6px 0 10px">Plug can run it by email too: it emails each person their match privately.</p><a class="btn ghost sm" data-plug="Run a Secret Santa for my friends">Ask Plug ↗</a></div>
+  <div class="panel"><b>Prefer email?</b><p class="muted" style="margin:6px 0 10px">Femi can run it by email too: it emails each person their match privately.</p><a class="btn ghost sm" data-plug="Run a Secret Santa for my friends">Ask Femi ↗</a></div>
   ${ideas(10000)}`;
   const me = myProfile(); if (me && me.name) $('#o').value = me.name;
   $('#f').onsubmit = async (ev) => {
@@ -89,7 +89,7 @@ async function member(key) {
     <p class="muted" style="margin:6px 0 0">Budget ${money(g.budget_ngn)} · Give it on ${dateTxt(g.exchange_at)}</p></div></div>
     ${ideas(g.budget_ngn)}
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><button class="btn ${r.bought ? 'ghost' : 'gold'}" id="bought">${r.bought ? '✓ Gift sorted' : 'I\'ve got the gift'}</button>
-    <a class="btn ghost" data-plug="Gift ideas under ${g.budget_ngn ? '₦' + g.budget_ngn : '₦10,000'} for someone whose wishlist says: ${esc((t.wishlist || 'surprise me').slice(0, 120))}">Ask Plug for ideas ↗</a></div>`
+    <a class="btn ghost" data-plug="Gift ideas under ${g.budget_ngn ? '₦' + g.budget_ngn : '₦10,000'} for someone whose wishlist says: ${esc((t.wishlist || 'surprise me').slice(0, 120))}">Ask Femi for ideas ↗</a></div>`
     : `<div class="panel"><b>⏳ Waiting for the draw</b><p class="muted" style="margin:6px 0 10px">${g.count} ${g.count === 1 ? 'person has' : 'people have'} joined. When the organiser draws names, you'll see who you're buying for right here. Keep this page, it's your private link.</p>${share(g.code, g.name)}</div>`}
   <form id="f" class="panel"><b>Your wishlist</b><p class="hint" style="margin:2px 0 8px">Your Secret Santa sees this. Edit it anytime.</p>
     <textarea id="w" rows="3" maxlength="500">${esc(r.wishlist || '')}</textarea><p style="margin-top:10px"><button class="btn ghost sm">Save wishlist</button> <span class="hint" id="s"></span></p></form>`;

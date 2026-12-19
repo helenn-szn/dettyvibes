@@ -124,7 +124,7 @@ function header(active, title) {
   let me = null; try { me = JSON.parse(localStorage.getItem('dv.me') || 'null'); } catch {}
   const face = me && me.img ? `<img class="meimg" src="${esc(me.img)}" alt="">` : `<span class="meimg none">${ICONS.me}</span>`;
   const meCard = `<a class="mecard ${active === 'me' ? 'on' : ''}" href="/me.html">${face}<span><b>${me && me.name ? esc(me.name) : 'Make your profile'}</b><small>${me && me.name ? 'My profile & friends' : 'Avatar, vibes, friends'}</small></span></a>`;
-  const nav = [['discover', '/discover.html', 'Discover', ICONS.discover], ['host', '/host.html', 'Host an event', ICONS.host], ['santa', '/santa.html', 'Secret Santa', ICONS.gift], ['meet', '/meet.html', 'Friends', ICONS.friends], ['messages', '/messages.html', 'Messages', ICONS.msg], ['plug', '#plug', 'Ask Plug (AI)', ICONS.plug]];
+  const nav = [['discover', '/discover.html', 'Discover', ICONS.discover], ['host', '/host.html', 'Host an event', ICONS.host], ['santa', '/santa.html', 'Secret Santa', ICONS.gift], ['meet', '/meet.html', 'Friends', ICONS.friends], ['messages', '/messages.html', 'Messages', ICONS.msg], ['plug', '#plug', 'Ask Femi (AI)', ICONS.plug]];
   const tabs = [nav[0], nav[2], nav[4], nav[5], ['me', '/me.html', 'Me', me && me.img ? `<img class="tabme" src="${esc(me.img)}" alt="">` : ICONS.me]];
   const link = ([k, href, label, ic]) => `<a href="${href}" class="${active === k ? 'on' : ''}"${k === 'plug' ? ' data-plug' : ''}>${ic}<span>${label}</span></a>`;
   const main = document.querySelector('main');
@@ -141,11 +141,11 @@ function header(active, title) {
   col.appendChild(main);
   // in-app links to "/" mean the event list ("/" is now the landing page)
   main.addEventListener('click', (e) => { const a = e.target.closest('a[href="/"]'); if (a) { e.preventDefault(); location.href = '/discover.html'; } });
-  col.insertAdjacentHTML('beforeend', '<footer><a href="/">What is DettyVibes?</a> · Merry Shipmas 2026 · Plug, our AI, runs on Fetch.ai Agentverse</footer>');
+  col.insertAdjacentHTML('beforeend', '<footer><a href="/">What is DettyVibes?</a> · Merry Shipmas 2026 · Femi, our AI, runs on Fetch.ai Agentverse</footer>');
   plugSetup();
 }
 
-// ---- Plug, the in-app AI (same agent as on ASI:One)
+// ---- Femi, the in-app AI (same agent as on ASI:One)
 const PLUG = { session: null, last: 0, timer: null, waiting: false, waitSince: 0 };
 function plugSession() {
   let s; try { s = localStorage.getItem('dv.plug'); } catch {}
@@ -158,13 +158,13 @@ function md(t) {
     .replace(/\n/g, '<br>');
 }
 function plugSetup() {
-  document.body.insertAdjacentHTML('beforeend', `<button class="fab" data-plug aria-label="Ask Plug, the DettyVibes AI">${HAT}<span>Ask Plug</span></button>
-  <section class="plug" id="plug" aria-label="Chat with Plug" hidden>
-    <header><div><b>Plug</b><span>Your Detty December AI · finds vibes, plans parties</span></div><button class="x" aria-label="Close">✕</button></header>
-    <div class="msgs" id="msgs"><div class="msg bot">Heyy 👋 I'm Plug. Ask me what's on near you, or tell me about the party you wanna throw and I'll sort invites, RSVPs, potluck and Secret Santa. No cap.</div></div>
+  document.body.insertAdjacentHTML('beforeend', `<button class="fab" data-plug aria-label="Ask Femi, the DettyVibes AI">${HAT}<span>Ask Femi</span></button>
+  <section class="plug" id="plug" aria-label="Chat with Femi" hidden>
+    <header><div><b>Femi</b><span>Your Detty December AI · finds vibes, plans parties</span></div><button class="x" aria-label="Close">✕</button></header>
+    <div class="msgs" id="msgs"><div class="msg bot">Heyy 👋 I'm Femi. Ask me what's on near you, or tell me about the party you wanna throw and I'll sort invites, RSVPs, potluck and Secret Santa. No cap.</div></div>
     <div class="sugg" id="sugg"></div>
-    <form id="plugf"><input id="plugin" autocomplete="off" placeholder="Ask Plug anything…" maxlength="1500"><button class="btn gold sm">Send</button></form>
-    <a class="also" href="${AGENT_URL}" target="_blank" rel="noopener">Plug also lives on Fetch.ai Agentverse ↗</a>
+    <form id="plugf"><input id="plugin" autocomplete="off" placeholder="Ask Femi anything…" maxlength="1500"><button class="btn gold sm">Send</button></form>
+    <a class="also" href="${AGENT_URL}" target="_blank" rel="noopener">Femi also lives on Fetch.ai Agentverse ↗</a>
   </section>`);
   document.addEventListener('click', (e) => { const t = e.target.closest('[data-plug]'); if (t) { e.preventDefault(); openPlug(t.dataset.plug || ''); } });
   $('#plug .x').onclick = () => { $('#plug').hidden = true; };
@@ -195,6 +195,6 @@ async function pollPlug() {
       PLUG.last = Math.max(PLUG.last, r.id);
       if (r.role === 'plug') { const t = $('#typing'); if (t) t.remove(); addMsg('bot', md(r.body)); PLUG.waiting = false; }
     }
-    if (PLUG.waiting && Date.now() - PLUG.waitSince > 25000 && !$('#slow')) addMsg('bot" id="slow', 'Plug is taking a sec… still on it. 🙏');
+    if (PLUG.waiting && Date.now() - PLUG.waitSince > 25000 && !$('#slow')) addMsg('bot" id="slow', 'Femi is taking a sec… still on it. 🙏');
   } catch {}
 }

@@ -1,5 +1,5 @@
 """
-Plug: the DettyVibes AI. Find the vibe, or throw it.
+Femi: the DettyVibes AI. Find the vibe, or throw it.
 
 An Agentverse hosted agent (Fetch.ai) that people chat with in ASI:One.
   - Find the vibe: December events near you, with distance and rough travel time.
@@ -143,7 +143,7 @@ def html_email(text: str) -> str:
     return ('<div style="font-family:Helvetica,Arial,sans-serif;max-width:560px;margin:auto;border-radius:18px;overflow:hidden;border:1px solid #e6e6e6">'
             '<div style="background:#0b0b0d;color:#fff;padding:16px 22px;font-size:22px;font-weight:800;letter-spacing:-.02em">detty'
             '<span style="background:#c6f432;color:#0b0b0d;padding:2px 10px;border-radius:10px;margin-left:4px">vibes</span>'
-            '<span style="font-size:13px;font-weight:600;color:#c6f432;margin-left:10px">Plug \U0001F385</span></div>'
+            '<span style="font-size:13px;font-weight:600;color:#c6f432;margin-left:10px">Femi \U0001F385</span></div>'
             f'<div style="padding:22px;font-size:16px;line-height:1.55;color:#1a1a1a;background:#fff">{safe}</div>'
             '<div style="background:#8f6bff;color:#fff;padding:10px 22px;font-size:13px;font-weight:600">Find the vibe, or throw it. \u00b7 dettyvibes.vercel.app</div></div>')
 
@@ -316,7 +316,7 @@ def save_session(ctx: Context, sender: str, s: dict):
 
 # ---------------------------------------------------------------- understanding a message
 
-INTENT_PROMPT = """You are the brain of Plug, the DettyVibes AI: a Gen Z Lagos party plug for Detty December. You talk like a fun Nigerian Gen Z friend (light slang like 'no cap', 'it's giving', 'say less', 'wahala', 'abeg', 'we move'), short and warm, never rude, never cringe-heavy.
+INTENT_PROMPT = """You are the brain of Femi, the DettyVibes AI: a Gen Z Lagos party plug for Detty December. You talk like a fun Nigerian Gen Z friend (light slang like 'no cap', 'it's giving', 'say less', 'wahala', 'abeg', 'we move'), short and warm, never rude, never cringe-heavy.
 Read the user's latest message (and the short history) and reply with ONE JSON object only, no other text.
 
 {
@@ -333,7 +333,7 @@ Read the user's latest message (and the short history) and reply with ONE JSON o
  "guests": [{"name": str, "email": str|null}],
  "santa_budget_ngn": number or null,
  "party_code": a 6-character party code the user mentions, or null,
- "reply": for "chat" or "help" only: a short answer (max 3 sentences) in Plug's Gen Z voice
+ "reply": for "chat" or "help" only: a short answer (max 3 sentences) in Femi's Gen Z voice
 }
 
 Rules:
@@ -507,7 +507,7 @@ def invite_text(p, g) -> str:
     when = nice_when(p.get("starts_at"))
     where = p.get("area") or "the venue (address sent once you confirm)"
     extra = f"\n\nSecret Santa budget: {naira(p['santa_budget_ngn'])}." if p.get("santa_budget_ngn") else ""
-    return (f"Hey {g['name'].split()[0]}! \U0001F44B\n\nIt's Plug from DettyVibes. {host} wants you at\n\n"
+    return (f"Hey {g['name'].split()[0]}! \U0001F44B\n\nIt's Femi from DettyVibes. {host} wants you at\n\n"
             f"\U0001F384 {p['title']}\n\U0001F4C5 {when}\n\U0001F4CD {where}{extra}\n\n"
             f"Tap here to say if you're coming (and what you'll bring): {SITE_URL}/i.html?t={g['token']}\n\n"
             "Or just reply to this email in your own words, like \"I'm coming with my sister, I'll bring chicken\". I got you.\n\n"
@@ -555,7 +555,7 @@ def do_make_public(i: dict, s: dict) -> str:
     db("PATCH", "parties", {"id": f"eq.{p['id']}"}, {"is_public": True}, prefer="return=minimal")
     if not db("GET", "events", {"party_id": f"eq.{p['id']}", "select": "id"}):
         db("POST", "events", body={
-            "title": f"{p['title']} (hosted by {p.get('host_name') or 'a Plug host'})", "kind": "party",
+            "title": f"{p['title']} (hosted by {p.get('host_name') or 'a DettyVibes host'})", "kind": "party",
             "area": p.get("area"), "address": f"{p.get('area')} (exact address sent to guests)", "lat": p["lat"], "lng": p["lng"],
             "starts_at": p["starts_at"], "description": p.get("notes"), "party_id": p["id"],
             "source_url": f"{SITE_URL}/p.html?c={p['code']}"}, prefer="return=minimal")
@@ -591,7 +591,7 @@ def do_secret_santa(i: dict, s: dict) -> str:
     return f"\U0001F381 Names drawn! All {len(pairs)} people just got a private email with who they're buying for ({naira(budget)} budget). Not even you know who got who. \U0001F92B"
 
 
-HELP = ("I'm **Plug**, the DettyVibes AI. Your Detty December plug, no cap. \U0001F384 I can:\n\n"
+HELP = ("I'm **Femi**, the DettyVibes AI. Your Detty December plug, no cap. \U0001F384 I can:\n\n"
         "\U0001F50E **Find the vibe**: *What's happening near Yaba this weekend?*\n"
         "\U0001F389 **Throw the vibe**: *Plan a Christmas hangout on 26 Dec at 4pm in Surulere, 15 people, ₦100k budget*\n"
         "\U0001F48C Invite guests by email, read their replies and keep the headcount\n"
@@ -650,7 +650,7 @@ def handle_text(ctx: Context, sender: str, text: str) -> str:
     except Exception as e:
         ctx.logger.error(f"action {action} failed: {e}")
         out = f"Omo, something broke on my side ({str(e)[:120]}). Please try again in a moment."
-    s.setdefault("history", []).extend([f"User: {text[:300]}", f"Plug: {out[:300]}"])
+    s.setdefault("history", []).extend([f"User: {text[:300]}", f"Femi: {out[:300]}"])
     save_session(ctx, sender, s)
     return out
 
@@ -682,7 +682,7 @@ agent.include(chat, publish_manifest=True)
 REPLY_PROMPT = """You read a guest's email reply to a party invitation. Reply with ONE JSON object only:
 {"status": "coming"|"maybe"|"not_coming"|null, "party_size": number|null (people in total including the guest),
  "diet": str|null, "bringing": str|null, "question": the guest's question or null,
- "answer": a short warm answer in Plug's voice (a fun Nigerian Gen Z friend), max 4 sentences.
+ "answer": a short warm answer in Femi's voice (a fun Nigerian Gen Z friend), max 4 sentences.
    Use ONLY the party facts given. If they asked something the facts don't cover, say you'll ask the host.
    If they're coming and the party still needs {missing}, kindly suggest they bring {missing}.}"""
 
@@ -750,7 +750,7 @@ def nudge_quiet_guests(ctx: Context):
             continue
         try:
             send_email(g["email"], f"Still saving you a seat: {p['title']} \U0001F384",
-                       f"Hey {g['name'].split()[0]}, Plug here again. \U0001F440 Are you pulling up to "
+                       f"Hey {g['name'].split()[0]}, Femi here again. \U0001F440 Are you pulling up to "
                        f"{p['title']} on {nice_when(p.get('starts_at'))}.\n\nOne tap: {SITE_URL}/i.html?t={g['token']}\n\n"
                        "Or just reply \"yes\", \"no\" or \"maybe\".")
             db("PATCH", "guests", {"id": f"eq.{g['id']}"}, {"nudged_at": iso(now())}, prefer="return=minimal")
@@ -797,7 +797,7 @@ async def check_mail(ctx: Context):
 
 
 # ---------------------------------------------------------------- in-app chat (DettyVibes website)
-# The website writes messages to the chat_messages table; Plug answers them here with the same
+# The website writes messages to the chat_messages table; Femi answers them here with the same
 # brain it uses in ASI:One, so there is one agent behind both doors.
 
 @agent.on_interval(period=3.0)

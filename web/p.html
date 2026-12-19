@@ -13,7 +13,7 @@ const c = param('c');
   ${p.notes ? `<div class="muted" style="margin-top:6px">${esc(p.notes)}</div>` : ''}
   <div class="muted" style="margin-top:6px">${p.coming} coming${p.guest_limit ? ' of ' + p.guest_limit + ' places' : ''}</div></div>
   ${full ? '<p class="err">This party is full. 🎄</p>' : `<form id="f" class="panel"><label for="n">Your name</label><input id="n" name="n" required>
-  <label for="em">Your email</label><input id="em" name="em" type="email" required><div class="hint">Plug sends your invite and the address here.</div>
+  <label for="em">Your email</label><input id="em" name="em" type="email" required><div class="hint">Femi sends your invite and the address here.</div>
   <label for="s">How many people (including you)?</label><input id="s" name="s" type="number" min="1" max="5" value="1">
   <p style="margin-top:16px"><button class="btn gold">I'm coming 🎉</button></p><p class="err" id="e"></p></form>`}`;
   const f = $('#f'); if (!f) return;
