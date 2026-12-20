@@ -1,0 +1,20 @@
+<!doctype html><html lang="en" style="background:#0b0b0d"><head><title>DettyVibes</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0d">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="DettyVibes · Find the vibe, or throw it.">
+<meta property="og:description" content="Hire Femi, the AI agent for Detty December. Find parties near you or throw your own.">
+<meta property="og:image" content="https://dettyvibes.vercel.app/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/styles.css"><script src="/common.js"></script>
+</head><body><main class="wrap" style="max-width:560px;padding-top:80px;text-align:center" id="app"><p class="muted">Opening your DettyVibes link…</p></main>
+<script>
+(async () => {
+  const code = (new URLSearchParams(location.search).get('c') || location.pathname.split('/s/')[1] || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const fail = () => { document.getElementById('app').innerHTML = '<h2>That link has expired 😕</h2><p class="muted">Ask the person who sent it for a new one, or find the vibe yourself.</p><p><a class="btn gold" href="/discover.html">Open DettyVibes</a></p>'; };
+  if (!code) return fail();
+  try {
+    const url = await rpc('resolve_link', { p_code: code });
+    if (typeof url === 'string' && url.startsWith(location.origin + '/')) location.replace(url); else fail();
+  } catch { fail(); }
+})();
+</script></body></html>

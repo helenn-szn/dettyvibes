@@ -24,6 +24,7 @@ import json
 import math
 import os
 import random
+import hashlib
 import re
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
@@ -147,7 +148,7 @@ def clean_email(s) -> str:
 
 
 def reply_msg(text: str, end: bool = False) -> ChatMessage:
-    content = [TextContent(type="text", text=text)]
+    content = [TextContent(type="text", text=shorten_links(text))]
     if end:
         content.append(EndSessionContent(type="end-session"))
     return ChatMessage(timestamp=now(), msg_id=uuid4(), content=content)
@@ -164,6 +165,41 @@ def db(method: str, path: str, params=None, body=None, prefer: str = "return=rep
     if r.status_code >= 400:
         raise RuntimeError(f"Database error {r.status_code}: {r.text[:200]}")
     return r.json() if r.text else None
+
+
+# ---------------------------------------------------------------- short links
+# Long DettyVibes links (flyers, invites, host pages, events) become SITE_URL/s/<code>.
+# Needs the short_links table (supabase/migrations/..._short_links.sql); without it the long link is kept.
+_SHORT: dict = {}
+_LONG_LINK = re.compile(re.escape(SITE_URL) + r"/[^\s)<>\]\"']+")
+
+
+def short_code(url: str) -> str:
+    n = int(hashlib.sha256(url.encode()).hexdigest(), 16)
+    out = ""
+    for _ in range(8):
+        n, r = divmod(n, 36)
+        out += "0123456789abcdefghijklmnopqrstuvwxyz"[r]
+    return out
+
+
+def shorten_links(text: str) -> str:
+    if not text or not env("SUPABASE_SERVICE_KEY"):
+        return text
+    try:
+        urls = {u.rstrip(".,!?;:") for u in _LONG_LINK.findall(text)}
+        urls = {u for u in urls if len(u) > len(SITE_URL) + 24 and "/s/" not in u}
+        new = [u for u in urls if u not in _SHORT]
+        if new:
+            db("POST", "short_links", {"on_conflict": "code"}, [{"code": short_code(u), "url": u} for u in new],
+               prefer="resolution=ignore-duplicates,return=minimal")
+            for u in new:
+                _SHORT[u] = f"{SITE_URL}/s/{short_code(u)}"
+        for u in sorted(urls, key=len, reverse=True):
+            text = text.replace(u, _SHORT[u])
+        return text
+    except Exception:
+        return text  # table missing or database busy: keep the full links
 
 
 def get_party(code: str):
@@ -204,10 +240,12 @@ def html_email(text: str) -> str:
 
 
 def send_email(to: str, subject: str, text: str):
+    text = shorten_links(text)
     return mail("POST", "/messages/send", {"to": to, "subject": subject, "text": text, "html": html_email(text)})
 
 
 def reply_email(message_id: str, text: str):
+    text = shorten_links(text)
     return mail("POST", f"/messages/{requests.utils.quote(message_id)}/reply", {"text": text, "html": html_email(text)})
 
 
@@ -1312,7 +1350,7 @@ async def answer_app_chat(ctx: Context):
         except Exception as e:
             ctx.logger.error(f"app chat failed: {e}")
             out = "Omo, something broke on my side. Try again in a sec?"
-        db("POST", "chat_messages", body={"session": m["session"], "role": "plug", "body": out, "status": "done"}, prefer="return=minimal")
+        db("POST", "chat_messages", body={"session": m["session"], "role": "plug", "body": shorten_links(out), "status": "done"}, prefer="return=minimal")
         db("PATCH", "chat_messages", {"id": f"eq.{m['id']}"}, {"status": "done"}, prefer="return=minimal")
 
 

@@ -174,3 +174,14 @@ footer{color:var(--muted);font-size:12px;padding:20px 28px 90px;text-align:cente
 .nextsteps li.ns-now .dot{background:var(--text);color:var(--bg,#0b0b0d)}
 .progress{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:12px}
 .progress span{display:block;height:100%;background:var(--lime)}
+
+.plug .new.on{background:#fff;color:var(--purple,#8f6bff)}
+.plug .plist{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.plug .plist .ph{margin:2px 4px 6px;font-size:12px;color:var(--muted,#9a9aa6)}
+.plug .pitem{display:block;width:100%;text-align:left;background:var(--card,#16161a);border:1px solid var(--line,#26262d);border-radius:14px;padding:12px 14px;color:var(--text,#f5f5f7);cursor:pointer;font:inherit}
+.plug .pitem b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plug .pitem span{display:block;font-size:12px;color:var(--muted,#9a9aa6);margin-top:3px}
+.plug .pitem.cur{border-color:var(--lime,#c6f432)}
+.plug .pitem:hover{border-color:#3a3a42}
+
+.plug [hidden]{display:none!important}

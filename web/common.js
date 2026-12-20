@@ -146,7 +146,7 @@ function header(active, title) {
 }
 
 // ---- Femi, the in-app AI (same agent as on ASI:One)
-const PLUG = { session: null, last: 0, timer: null, waiting: false, waitSince: 0 };
+const PLUG = { session: null, last: 0, timer: null, waiting: false, waitSince: 0, seen: new Set() };
 const PLUG_HELLO = `<div class="msg bot">Heyy 👋 I'm Femi. Ask me what's on near you, or tell me about the party you wanna throw and I'll sort invites, RSVPs, potluck and Secret Santa. No cap.</div>`;
 function newSessionId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(36).padStart(2, '0')).join('').replace(/[^a-z0-9]/g, '').slice(0, 32).padEnd(28, 'x');
@@ -164,15 +164,17 @@ function md(t) {
 function plugSetup() {
   document.body.insertAdjacentHTML('beforeend', `<button class="fab" data-plug aria-label="Ask Femi, the DettyVibes AI">${HAT}<span>Ask Femi</span></button>
   <section class="plug" id="plug" aria-label="Chat with Femi" hidden>
-    <header><div><b>Femi</b><span>Your Detty December AI · finds vibes, plans parties</span></div><div class="hb"><button class="new" type="button" aria-label="Start a new chat with Femi" title="New chat">＋ New chat</button><button class="x" aria-label="Close">✕</button></div></header>
+    <header><div><b>Femi</b><span>Your Detty December AI · finds vibes, plans parties</span></div><div class="hb"><button class="new hist" type="button" aria-label="Your past chats with Femi">History</button><button class="new" type="button" aria-label="Start a new chat with Femi">＋ New</button><button class="x" aria-label="Close">✕</button></div></header>
     <div class="msgs" id="msgs">${PLUG_HELLO}</div>
+    <div class="plist" id="plist" hidden></div>
     <div class="sugg" id="sugg"></div>
     <form id="plugf"><input id="plugin" autocomplete="off" placeholder="Ask Femi anything…" maxlength="1500"><button class="btn gold sm">Send</button></form>
     <a class="also" href="${AGENT_URL}" target="_blank" rel="noopener">Femi also lives on Fetch.ai Agentverse ↗</a>
   </section>`);
   document.addEventListener('click', (e) => { const t = e.target.closest('[data-plug]'); if (t) { e.preventDefault(); openPlug(t.dataset.plug || ''); } });
   $('#plug .x').onclick = () => { $('#plug').hidden = true; };
-  $('#plug .new').onclick = newPlugChat;
+  $('#plug .new:not(.hist)').onclick = newPlugChat;
+  $('#plug .hist').onclick = togglePlugHistory;
   $('#plugf').addEventListener('submit', (e) => { e.preventDefault(); sendPlug($('#plugin').value); });
   if (location.hash === '#plug') openPlug('');
 }
@@ -181,15 +183,40 @@ function plugSuggestions() {
   $('#sugg').innerHTML = [`What's on near ${area} this weekend?`, 'Plan a Christmas hangout for 15 people', 'Run a Secret Santa for my friends'].map((q) => `<button class="chip" type="button">${esc(q)}</button>`).join('');
   $$('#sugg .chip').forEach((b) => (b.onclick = () => sendPlug(b.textContent)));
 }
-/* Fresh conversation: new session id, so Femi starts with no memory of the old chat. */
-function newPlugChat() {
-  const s = newSessionId(); try { localStorage.setItem('dv.plug', s); } catch {}
-  PLUG.session = s; PLUG.last = 0; PLUG.waiting = false; PLUG.waitSince = 0;
-  $('#msgs').innerHTML = PLUG_HELLO; plugSuggestions();
+/* Past chats live on this phone: [{s: session, t: first message, at: time}] */
+function plugList() { try { return JSON.parse(localStorage.getItem('dv.plug.list') || '[]'); } catch { return []; } }
+function rememberChat(text) {
+  const list = plugList().filter((c) => c.s !== PLUG.session);
+  const old = plugList().find((c) => c.s === PLUG.session);
+  list.unshift({ s: PLUG.session, t: (old && old.t) || String(text).slice(0, 70), at: Date.now() });
+  try { localStorage.setItem('dv.plug.list', JSON.stringify(list.slice(0, 25))); } catch {}
+}
+function switchPlugChat(session, fresh) {
+  try { localStorage.setItem('dv.plug', session); } catch {}
+  PLUG.session = session; PLUG.last = 0; PLUG.seen = new Set(); PLUG.waiting = false; PLUG.waitSince = 0;
+  $('#plist').hidden = true; $('#msgs').hidden = false; $('#sugg').hidden = false; $('#plug .hist').classList.remove('on');
+  $('#msgs').innerHTML = PLUG_HELLO; $('#sugg').innerHTML = '';
+  if (fresh) plugSuggestions(); else pollPlug(true);
   $('#plugin').value = ''; $('#plugin').focus();
 }
+/* Fresh conversation: new session id, so Femi starts with no memory of the old chat. */
+function newPlugChat() { switchPlugChat(newSessionId(), true); }
+function ago(ms) {
+  const m = Math.round((Date.now() - ms) / 60000);
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+function togglePlugHistory() {
+  const box = $('#plist'), open = box.hidden;
+  if (!open) { box.hidden = true; $('#msgs').hidden = false; $('#sugg').hidden = false; $('#plug .hist').classList.remove('on'); return; }
+  const list = plugList();
+  box.innerHTML = '<p class="ph">Your chats with Femi on this phone</p>' + (list.length
+    ? list.map((c) => `<button type="button" class="pitem${c.s === PLUG.session ? ' cur' : ''}" data-s="${esc(c.s)}"><b>${esc(c.t)}</b><span>${c.s === PLUG.session ? 'Open now · ' : ''}${ago(c.at)}</span></button>`).join('')
+    : '<p class="muted ph">No chats yet. Ask Femi something to start one.</p>');
+  $$('#plist .pitem').forEach((b) => (b.onclick = () => switchPlugChat(b.dataset.s, false)));
+  box.hidden = false; $('#msgs').hidden = true; $('#sugg').hidden = true; $('#plug .hist').classList.add('on');
+}
 function openPlug(prefill) {
-  plugSuggestions();
+  if (!PLUG.session || PLUG.last === 0) plugSuggestions();
   $('#plug').hidden = false; PLUG.session = plugSession();
   if (!PLUG.timer) { pollPlug(); PLUG.timer = setInterval(pollPlug, 2000); }
   if (prefill) sendPlug(prefill); else $('#plugin').focus();
@@ -198,20 +225,31 @@ function addMsg(role, html) { const m = $('#msgs'); m.insertAdjacentHTML('before
 async function sendPlug(text) {
   text = String(text || '').trim(); if (!text) return;
   $('#plugin').value = ''; $('#sugg').innerHTML = ''; addMsg('me', esc(text));
-  try { await rpc('send_chat', { p_session: PLUG.session, p_body: text }); PLUG.waiting = true; PLUG.waitSince = Date.now(); showTyping(); }
+  try {
+    const id = await rpc('send_chat', { p_session: PLUG.session, p_body: text });
+    if (id) PLUG.seen.add(Number(id));
+    rememberChat(text); PLUG.waiting = true; PLUG.waitSince = Date.now(); showTyping();
+  }
   catch (e) { addMsg('bot', esc(e.message)); }
 }
 function showTyping() { if (!$('#typing')) addMsg('bot typing" id="typing', '<span></span><span></span><span></span>'); }
-async function pollPlug() {
-  if ($('#plug').hidden && !PLUG.waiting) return;
+async function pollPlug(force) {
+  if (!force && $('#plug').hidden && !PLUG.waiting) return;
+  if (!PLUG.session) PLUG.session = plugSession();
   try {
-    const asked = PLUG.session;
+    const asked = PLUG.session, first = PLUG.last === 0;
     const rows = await rpc('get_chat', { p_session: asked, p_after: PLUG.last });
     if (asked !== PLUG.session) return;
+    if (first && rows.length) $('#sugg').innerHTML = '';
     for (const r of rows) {
       PLUG.last = Math.max(PLUG.last, r.id);
-      if (r.role === 'plug') { const t = $('#typing'); if (t) t.remove(); addMsg('bot', md(r.body)); PLUG.waiting = false; }
+      if (PLUG.seen.has(Number(r.id))) continue;
+      PLUG.seen.add(Number(r.id));
+      if (r.role === 'user') addMsg('me', esc(r.body));
+      else { const t = $('#typing'); if (t) t.remove(); addMsg('bot', md(r.body)); PLUG.waiting = false; }
     }
+    if (first && rows.length && !plugList().some((c) => c.s === asked)) { const u = rows.find((r) => r.role === 'user'); if (u) rememberChat(u.body); }
+    if (first && rows.length && rows[rows.length - 1].role === 'user') { PLUG.waiting = true; PLUG.waitSince = Date.now(); showTyping(); }
     if (PLUG.waiting && Date.now() - PLUG.waitSince > 25000 && !$('#slow')) addMsg('bot" id="slow', 'Femi is taking a sec… still on it. 🙏');
   } catch {}
 }
