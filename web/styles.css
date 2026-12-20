@@ -114,6 +114,9 @@ footer{color:var(--muted);font-size:12px;padding:20px 28px 90px;text-align:cente
 .plug header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--purple)}
 .plug header b{display:block;font-family:'Bricolage Grotesque',sans-serif;font-size:18px}.plug header span{font-size:12px;color:#efeaff}
 .plug .x{background:transparent;border:0;color:var(--text);font-size:18px;cursor:pointer;padding:6px}
+.plug .hb{display:flex;align-items:center;gap:4px;flex:none}
+.plug .new{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;font:600 12px/1 inherit;padding:8px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.plug .new:hover{background:rgba(255,255,255,.26)}
 .msgs{flex:1;min-height:0;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
 .msg{max-width:88%;padding:10px 13px;border-radius:16px;font-size:14px;line-height:1.45;word-wrap:break-word}
 .msg.bot{background:var(--raise);border-top-left-radius:4px;align-self:flex-start}

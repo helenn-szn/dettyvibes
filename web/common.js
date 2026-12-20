@@ -147,9 +147,13 @@ function header(active, title) {
 
 // ---- Femi, the in-app AI (same agent as on ASI:One)
 const PLUG = { session: null, last: 0, timer: null, waiting: false, waitSince: 0 };
+const PLUG_HELLO = `<div class="msg bot">Heyy 👋 I'm Femi. Ask me what's on near you, or tell me about the party you wanna throw and I'll sort invites, RSVPs, potluck and Secret Santa. No cap.</div>`;
+function newSessionId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(36).padStart(2, '0')).join('').replace(/[^a-z0-9]/g, '').slice(0, 32).padEnd(28, 'x');
+}
 function plugSession() {
   let s; try { s = localStorage.getItem('dv.plug'); } catch {}
-  if (!s) { s = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(36).padStart(2, '0')).join('').replace(/[^a-z0-9]/g, '').slice(0, 32).padEnd(28, 'x'); try { localStorage.setItem('dv.plug', s); } catch {} }
+  if (!s) { s = newSessionId(); try { localStorage.setItem('dv.plug', s); } catch {} }
   return s;
 }
 function md(t) {
@@ -160,21 +164,32 @@ function md(t) {
 function plugSetup() {
   document.body.insertAdjacentHTML('beforeend', `<button class="fab" data-plug aria-label="Ask Femi, the DettyVibes AI">${HAT}<span>Ask Femi</span></button>
   <section class="plug" id="plug" aria-label="Chat with Femi" hidden>
-    <header><div><b>Femi</b><span>Your Detty December AI · finds vibes, plans parties</span></div><button class="x" aria-label="Close">✕</button></header>
-    <div class="msgs" id="msgs"><div class="msg bot">Heyy 👋 I'm Femi. Ask me what's on near you, or tell me about the party you wanna throw and I'll sort invites, RSVPs, potluck and Secret Santa. No cap.</div></div>
+    <header><div><b>Femi</b><span>Your Detty December AI · finds vibes, plans parties</span></div><div class="hb"><button class="new" type="button" aria-label="Start a new chat with Femi" title="New chat">＋ New chat</button><button class="x" aria-label="Close">✕</button></div></header>
+    <div class="msgs" id="msgs">${PLUG_HELLO}</div>
     <div class="sugg" id="sugg"></div>
     <form id="plugf"><input id="plugin" autocomplete="off" placeholder="Ask Femi anything…" maxlength="1500"><button class="btn gold sm">Send</button></form>
     <a class="also" href="${AGENT_URL}" target="_blank" rel="noopener">Femi also lives on Fetch.ai Agentverse ↗</a>
   </section>`);
   document.addEventListener('click', (e) => { const t = e.target.closest('[data-plug]'); if (t) { e.preventDefault(); openPlug(t.dataset.plug || ''); } });
   $('#plug .x').onclick = () => { $('#plug').hidden = true; };
+  $('#plug .new').onclick = newPlugChat;
   $('#plugf').addEventListener('submit', (e) => { e.preventDefault(); sendPlug($('#plugin').value); });
   if (location.hash === '#plug') openPlug('');
 }
-function openPlug(prefill) {
+function plugSuggestions() {
   const here = savedHere(); const area = here && here.label !== 'you' ? here.label : 'Yaba';
   $('#sugg').innerHTML = [`What's on near ${area} this weekend?`, 'Plan a Christmas hangout for 15 people', 'Run a Secret Santa for my friends'].map((q) => `<button class="chip" type="button">${esc(q)}</button>`).join('');
   $$('#sugg .chip').forEach((b) => (b.onclick = () => sendPlug(b.textContent)));
+}
+/* Fresh conversation: new session id, so Femi starts with no memory of the old chat. */
+function newPlugChat() {
+  const s = newSessionId(); try { localStorage.setItem('dv.plug', s); } catch {}
+  PLUG.session = s; PLUG.last = 0; PLUG.waiting = false; PLUG.waitSince = 0;
+  $('#msgs').innerHTML = PLUG_HELLO; plugSuggestions();
+  $('#plugin').value = ''; $('#plugin').focus();
+}
+function openPlug(prefill) {
+  plugSuggestions();
   $('#plug').hidden = false; PLUG.session = plugSession();
   if (!PLUG.timer) { pollPlug(); PLUG.timer = setInterval(pollPlug, 2000); }
   if (prefill) sendPlug(prefill); else $('#plugin').focus();
@@ -190,7 +205,9 @@ function showTyping() { if (!$('#typing')) addMsg('bot typing" id="typing', '<sp
 async function pollPlug() {
   if ($('#plug').hidden && !PLUG.waiting) return;
   try {
-    const rows = await rpc('get_chat', { p_session: PLUG.session, p_after: PLUG.last });
+    const asked = PLUG.session;
+    const rows = await rpc('get_chat', { p_session: asked, p_after: PLUG.last });
+    if (asked !== PLUG.session) return;
     for (const r of rows) {
       PLUG.last = Math.max(PLUG.last, r.id);
       if (r.role === 'plug') { const t = $('#typing'); if (t) t.remove(); addMsg('bot', md(r.body)); PLUG.waiting = false; }
