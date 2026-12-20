@@ -16,6 +16,8 @@ Secrets to add in the Agentverse editor (Agent Secrets):
   AGENTMAIL_API_KEY      AgentMail > API keys
   AGENTMAIL_INBOX        e.g. plug-dettyvibes@agentmail.to
   SITE_URL               e.g. https://dettyvibes.vercel.app
+  UNSPLASH_ACCESS_KEY    (optional) unsplash.com/developers > your app > Access Key, for flyer photos
+  MS_PROJECT_ID, MS_INGEST_KEY   Merry Shipmas user counter: app.merryshipmas.com/ms/build > Connect your app
 """
 from email.utils import getaddresses
 import json
@@ -427,7 +429,8 @@ def do_find_events(i: dict, s: dict) -> str:
                 "Tell me something like: *plan a Christmas hangout on the 26th at my place in Yaba for 15 people*.")
     lines = [f"\U0001F384 The vibes{f' near **{here[2]}**' if here else ''} rn:", ""]
     for n, r in enumerate(rows[:7], 1):
-        price = (f" \u00b7 from {naira(r['price_min_ngn'])}" if r.get("price_min_ngn") is not None else "")
+        price = (f" \u00b7 from {naira(r['price_min_ngn'])}" if r.get("price_min_ngn") is not None
+                 else f" \u00b7 {r['price_text']}" if r.get("price_text") else "")
         dist = f"\n   \U0001F4CD {trip_words(r['_km'])}" if here and r.get("_km") is not None else ""
         tag = " \u2b50 *public party, anyone can join*" if r.get("party_id") and not is_featured(r) else ""
         link = f"{SITE_URL}/e.html?id={r['id']}"
@@ -639,7 +642,9 @@ def do_make_public(i: dict, s: dict) -> str:
             "title": f"{p['title']} (hosted by {p.get('host_name') or 'a DettyVibes host'})", "kind": "party",
             "area": p.get("area"), "address": f"{p.get('area')} (exact address sent to guests)", "lat": p["lat"], "lng": p["lng"],
             "starts_at": p["starts_at"], "description": p.get("notes"), "party_id": p["id"],
-            "flyer_url": FLYERS.get(p["code"]), "source_url": f"{SITE_URL}/p.html?c={p['code']}"}, prefer="return=minimal")
+            "flyer_url": FLYERS.get(p["code"]), "source_url": f"{SITE_URL}/p.html?c={p['code']}",
+            **({"photo_url": PHOTOS[p["code"]]["url"], "photo_credit": PHOTOS[p["code"]]["credit"],
+                "photo_link": PHOTOS[p["code"]]["link"]} if p["code"] in PHOTOS else {})}, prefer="return=minimal")
     lim = f" up to {p['guest_limit']} people" if p.get("guest_limit") else ""
     return (f"\U0001F31F **{p['title']}** is now public{lim}. People searching near {p.get('area')} will see it, "
             f"and can join here: {SITE_URL}/p.html?c={p['code']}\n\nYour exact address stays private until someone joins.")
@@ -672,7 +677,7 @@ def do_secret_santa(i: dict, s: dict) -> str:
     return f"\U0001F381 Names drawn! All {len(pairs)} people just got a private email with who they're buying for ({naira(budget)} budget). Not even you know who got who. \U0001F92B"
 
 
-# ---------------------------------------------------------------- party flyers (ASI:One image generation)
+# ---------------------------------------------------------------- party flyers (Unsplash photo or ASI:One image + designed page)
 
 FLYERS = {}  # party code -> latest flyer URL (also kept in agent storage)
 
@@ -770,21 +775,90 @@ def make_flyer(p: dict) -> str:
     return f"{SUPABASE_URL}/storage/v1/object/public/flyers/{name}"
 
 
+# Unsplash photos + designed flyer page (graphic design done by the website, so the text is always sharp)
+
+PHOTOS = {}  # party code -> Unsplash photo {"url", "credit", "link"} (also kept in agent storage)
+
+PHOTO_QUERY = {
+    "family_lunch": "christmas dinner family table",
+    "office": "office party celebration confetti",
+    "hangout": "friends party fairy lights",
+    "owambe": "african celebration colorful dance",
+    "secret_santa": "christmas gifts wrapped",
+}
+FLYER_LOOK = {"owambe": "lime", "family_lunch": "min", "secret_santa": "min"}  # everything else: bold
+UTM = "utm_source=dettyvibes&utm_medium=referral"
+
+
+def unsplash_photo(theme: str) -> Optional[dict]:
+    """Picks a portrait Unsplash photo that fits the party theme. Needs the UNSPLASH_ACCESS_KEY secret."""
+    key = env("UNSPLASH_ACCESS_KEY")
+    if not key:
+        return None
+    q = PHOTO_QUERY.get(theme or "", PHOTO_QUERY["hangout"])
+    r = requests.get("https://api.unsplash.com/search/photos", timeout=20,
+                     params={"query": q, "orientation": "portrait", "per_page": 12, "content_filter": "high"},
+                     headers={"Authorization": f"Client-ID {key}", "Accept-Version": "v1"})
+    if r.status_code >= 400:
+        raise RuntimeError(f"unsplash {r.status_code}: {r.text[:120]}")
+    results = r.json().get("results") or []
+    if not results:
+        return None
+    ph = random.choice(results[:8])
+    try:  # Unsplash asks apps to report when a photo is used
+        requests.get(ph["links"]["download_location"], timeout=10, headers={"Authorization": f"Client-ID {key}"})
+    except Exception:
+        pass
+    user = ph.get("user") or {}
+    return {"url": ph["urls"]["regular"], "credit": user.get("name") or "an Unsplash photographer",
+            "link": ((user.get("links") or {}).get("html") or "https://unsplash.com/").split("?")[0]}
+
+
+def flyer_link(p: dict, bg: str = "", credit: str = "", credit_link: str = "") -> str:
+    from urllib.parse import urlencode
+    q = {"t": p.get("title") or "Detty December party", "d": p.get("starts_at") or "", "a": p.get("area") or "Lagos",
+         "h": p.get("host_name") or "", "s": FLYER_LOOK.get(p.get("theme") or "", "bold"),
+         "j": f"{SITE_URL}/p.html?c={p['code']}" if p.get("is_public") else f"{SITE_URL}/discover.html"}
+    if bg:
+        q["bg"] = bg
+    if credit:
+        q["cr"], q["cl"] = credit, credit_link
+    return f"{SITE_URL}/flyer.html?" + urlencode(q)
+
+
 def do_make_flyer(ctx: Context, i: dict, s: dict) -> str:
     p = current_party(i, s)
     if not p:
         return "Which party? Start one with *plan a party*, or tell me its code."
+    photo, bg = None, ""
     try:
-        url = make_flyer(p)
+        photo = unsplash_photo(p.get("theme"))
     except Exception as e:
-        ctx.logger.warning(f"flyer failed: {e}")
-        return "Omo, my design brain is tired rn. \U0001F605 Ask me for the flyer again in a minute."
-    ctx.storage.set(f"flyer:{p['code']}", url)
-    FLYERS[p["code"]] = url
-    db("PATCH", "events", {"party_id": f"eq.{p['id']}"}, {"flyer_url": url}, prefer="return=minimal")  # if it's public
-    return (f"\U0001F3A8 Fresh flyer for **{p['title']}**, made just for you:\n\n![{p['title']} flyer]({url})\n\n{url}\n\n"
-            "Share it on WhatsApp and your status. " +
-            ("It's on your public listing too. \u2705" if p.get("is_public") else "Say *make it public* and I'll put it on your public listing."))
+        ctx.logger.warning(f"unsplash failed: {e}")
+    if photo:
+        bg = photo["url"]
+        PHOTOS[p["code"]] = photo
+        ctx.storage.set(f"photo:{p['code']}", photo)
+        db("PATCH", "events", {"party_id": f"eq.{p['id']}"},
+           {"photo_url": photo["url"], "photo_credit": photo["credit"], "photo_link": photo["link"]}, prefer="return=minimal")
+    else:  # no Unsplash key or no match: draw a background with ASI:One instead
+        try:
+            bg = make_flyer(p)
+            FLYERS[p["code"]] = bg
+            ctx.storage.set(f"flyer:{p['code']}", bg)
+            db("PATCH", "events", {"party_id": f"eq.{p['id']}"}, {"flyer_url": bg}, prefer="return=minimal")
+        except Exception as e:
+            ctx.logger.warning(f"flyer image failed: {e}")  # the flyer page still works with flat colours
+    link = flyer_link(p, bg, photo["credit"] if photo else "", photo["link"] if photo else "")
+    ctx.storage.set(f"flyerpage:{p['code']}", link)
+    preview = f"![{p['title']}]({bg})\n\n" if bg else ""
+    credit = (f"Photo by [{photo['credit']}]({photo['link']}?{UTM}) on [Unsplash](https://unsplash.com/?{UTM})\n\n"
+              if photo else "")
+    tail = ("The QR code takes people straight to your join page. \u2705" if p.get("is_public")
+            else "Say *make it public* and I'll make the QR code open your join page.")
+    return (f"\U0001F3A8 Your flyer for **{p['title']}** is ready, designed with your party details:\n\n{preview}"
+            f"**Open your flyer:** {link}\n\nPick a look (Bold, Lime or Minimal), tap *Download PNG*, "
+            f"then share it on WhatsApp and your status.\n\n{credit}{tail}")
 
 
 # ---------------------------------------------------------------- "hire Femi" to feature a party (Agent Payment Protocol)
@@ -854,6 +928,8 @@ def verify_fet_payment(tx_hash: str, recipient: str, amount_afet: int):
         return False, "the amount is lower than the fee"
     return True, ""
 
+
+REPLY_SLA = 12  # seconds before Femi sends a holding reply (judges expect a result in under 20s)
 
 HELP = ("I'm **Femi**, the DettyVibes AI. Your Detty December plug, no cap. \U0001F384 I can:\n\n"
         "\U0001F50E **Find the vibe**: *What's happening near Yaba this weekend?*\n"
@@ -927,6 +1003,45 @@ def handle_text(ctx: Context, sender: str, text: str) -> str:
 
 # ---------------------------------------------------------------- chat protocol (ASI:One)
 
+# ---------------------------------------------------------------- Merry Shipmas user counter
+# The official fetch_users_ping.py from github.com/nerdconf/shipmas-starter. It counts unique users without
+# sharing who they are: the sender is hashed (HMAC-SHA256) before anything leaves the agent.
+# Needs the Agent Secrets MS_PROJECT_ID and MS_INGEST_KEY (from app.merryshipmas.com/ms/build > Connect your app).
+import hmac as _hmac
+import logging as _logging
+import urllib.request as _urlreq
+
+_TELEMETRY_LOG = _logging.getLogger("shipmas.telemetry")
+
+
+def _post_ping(sender: str) -> None:
+    project_id = os.getenv("MS_PROJECT_ID", "").strip()
+    ingest_key = os.getenv("MS_INGEST_KEY", "").strip()
+    endpoint = (os.getenv("MS_USERS_ENDPOINT") or "https://app.merryshipmas.com/api/v1/public/users").strip()
+    debug = os.getenv("MS_TELEMETRY_DEBUG", "").strip().lower() in ("1", "true", "yes")
+    sender = sender.strip()
+    if not (project_id and ingest_key and sender):
+        return
+    digest = _hmac.digest(ingest_key.encode("utf-8"), f"{project_id}:fetch:{sender}".encode("utf-8"), "sha256").hex()
+    payload = json.dumps({"project_id": project_id, "channel": "fetch", "hashed_person_id": f"u_{digest[:24]}"}).encode("utf-8")
+    try:
+        req = _urlreq.Request(endpoint, data=payload, headers={"Content-Type": "application/json"}, method="POST")
+        req.add_unredirected_header("X-MS-Ingest-Key", ingest_key)
+        with _urlreq.urlopen(req, timeout=3) as resp:
+            if debug:
+                _TELEMETRY_LOG.info("Shipmas telemetry ping HTTP %s", getattr(resp, "status", 200))
+    except Exception as exc:  # never block or crash the reply
+        if debug:
+            _TELEMETRY_LOG.warning("Shipmas telemetry ping failed: %s", type(exc).__name__)
+
+
+def track_shipmas_user(sender: str) -> None:
+    try:
+        asyncio.get_running_loop().run_in_executor(None, _post_ping, sender)
+    except RuntimeError:
+        _post_ping(sender)
+
+
 @chat.on_message(ChatMessage)
 async def on_chat(ctx: Context, sender: str, msg: ChatMessage):
     await ctx.send(sender, ChatAcknowledgement(timestamp=now(), acknowledged_msg_id=msg.msg_id))
@@ -936,7 +1051,23 @@ async def on_chat(ctx: Context, sender: str, msg: ChatMessage):
             return
         await ctx.send(sender, reply_msg(HELP))
         return
-    await ctx.send(sender, reply_msg(handle_text(ctx, sender, text)))
+    track_shipmas_user(sender)  # counted only for real text messages
+    # Reply-time guard: never leave ASI:One hanging. If the work (flyer art, emails) runs past
+    # REPLY_SLA seconds, send a holding reply now and the real result as soon as it is ready.
+    work = asyncio.ensure_future(asyncio.to_thread(handle_text, ctx, sender, text))
+    try:
+        answer = await asyncio.wait_for(asyncio.shield(work), timeout=REPLY_SLA)
+    except asyncio.TimeoutError:
+        await ctx.send(sender, reply_msg("On it 🎄 This one takes a little longer. I'll post the result right here in a moment."))
+        try:
+            answer = await asyncio.wait_for(work, timeout=150)
+        except Exception as e:
+            ctx.logger.warning(f"slow task failed: {e}")
+            answer = "Sorry, that took too long on my side. Try again, or ask me something simpler for now."
+    except Exception as e:
+        ctx.logger.warning(f"chat task failed: {e}")
+        answer = "Sorry, something went wrong on my side. Try again in a moment."
+    await ctx.send(sender, reply_msg(answer))
     s = load_session(ctx, sender)
     pend = s.get("pay_pending")
     if PAYMENTS and pend and not pend.get("sent"):
@@ -1174,6 +1305,8 @@ async def answer_app_chat(ctx: Context):
         return
     for m in rows:
         db("PATCH", "chat_messages", {"id": f"eq.{m['id']}", "status": "eq.new"}, {"status": "working"}, prefer="return=minimal")
+        if (m.get("body") or "").strip():
+            track_shipmas_user(f"web:{m['session']}")  # website chatters count too; key stays on Agentverse
         try:
             out = handle_text(ctx, f"web:{m['session']}", m["body"])
         except Exception as e:
